@@ -11,12 +11,9 @@ import {
 // Signing in from anywhere comes back there; the sign-in page itself leads to Account Settings; every option at once.
 // The site runs on Postgres in memory (playwright.config.ts), with codes in the outbox.
 
-/** The bar's Sign In button: in the bar on wide screens, in the menu on phones. */
-async function accountButton(page: Page, phone: boolean) {
-  if (phone) await page.getByRole("banner").getByRole("button", { name: "Menu", exact: true }).click();
-  return phone
-    ? page.locator("#menu").getByRole("link", { name: "Sign In", exact: true })
-    : page.getByRole("banner").getByRole("link", { name: "Sign In", exact: true });
+/** The bar's Sign In button: in the bar at every width (its icon alone below 1440px, its words still its name). */
+function accountButton(page: Page) {
+  return page.getByRole("banner").getByRole("link", { name: "Sign In", exact: true });
 }
 
 test("the logo is two links: the mark to the main site's home, the word to Account Settings, in both languages", async ({
@@ -40,11 +37,11 @@ test("the logo is two links: the mark to the main site's home, the word to Accou
   await expect(page).toHaveURL(/\/pt\/authentication$/);
 });
 
-test("signing in from a page comes back to that exact page, path and query", async ({ page }, testInfo) => {
+test("signing in from a page comes back to that exact page, path and query", async ({ page }) => {
   await page.goto("/en/rules?from=header");
-  // The cookie panel sits over the phone menu's buttons until answered.
-  await page.getByRole("button", { name: "Deny", exact: true }).click();
-  await (await accountButton(page, testInfo.project.name === "phone")).click();
+  // The cookie panel sits over the page's lower buttons until answered.
+  await page.getByRole("button", { name: "Got It", exact: true }).click();
+  await accountButton(page).click();
   await expect(page).toHaveURL(/\/en\/authentication\?return=%2Fen%2Frules%3Ffrom%3Dheader$/);
   // Creating an account and signing in end alike: back where the person was.
   await createAccountHere(page);
@@ -184,7 +181,7 @@ test("the 404 has the same bar and footer as every other page, account part incl
   // Signed out: the Sign In button signs in and comes back to the 404's address.
   const response = await page.goto("/pt/nada-aqui?de=email");
   expect(response?.status()).toBe(404);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Este fio não leva a lado nenhum.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Esta página está fora do mapa.");
   await expect(
     page.locator(`a[href="/pt/authentication?return=${encodeURIComponent("/pt/nada-aqui?de=email")}"]`),
   ).toHaveCount(1);
