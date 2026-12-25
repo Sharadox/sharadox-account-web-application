@@ -1,0 +1,114 @@
+/* sharadox.com's global stylesheet (sharadox-web-application src/style/global), the same on the account site. */
+/* Colors come from the active style (Black, White…), written into <head> by StyleScript from content/style. */
+:root {
+  --sans-serif: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --monospace: var(--font-geist-mono), ui-monospace, monospace;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Space outside the grid frame's side rails, and inside them. */
+  --gutter: clamp(12px, 3vw, 40px);
+  --padding: clamp(18px, 3.4vw, 48px);
+  --maximum-width: 1240px;
+}
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+/* Every box starts centered: its text, its free space on both axes (flex, grid and block), and its items across the
+   line (an icon beside a label sits on the label's middle). A component says so wherever it aligns otherwise (left,
+   top, stretched), so a box that says nothing (a button, a chip, an icon in a circle) is always centered. Boxes still
+   fill their width by default: \`justify-items: center\` would shrink every block to its content. Zero specificity, so
+   any component's own alignment wins. Other sites' components shown here (data-guest: a portfolio's live parts) keep
+   their own defaults, so neither this nor the element styles below reach inside them. */
+:where(*, *::before, *::after):where(:not([data-guest] *, [data-guest] *::before, [data-guest] *::after)) {
+  justify-content: center;
+  align-content: center;
+  align-items: center;
+}
+/* Except a multi-line text field: typing starts on its first line, at the top. */
+:where(textarea) {
+  align-content: start;
+}
+body {
+  text-align: center;
+}
+html {
+  background: var(--background);
+  color: var(--foreground);
+  -webkit-text-size-adjust: 100%;
+  transition:
+    background-color 0.3s,
+    color 0.3s;
+}
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+body {
+  margin: 0;
+  font: 400 16px/1.6 var(--sans-serif);
+  background: var(--background);
+  color: var(--foreground);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+/* Decorations (hero grid, globe) bleed past the edges on purpose; never let them widen the page. */
+main {
+  overflow-x: clip;
+}
+/* The links' and form elements' reset sits in a layer: unlayered, its element weight would outrank the interface
+   pieces' zero-weight (:where) defaults and undo their look (a button's size and letters). */
+@layer reset {
+  a:where(:not([data-guest] *)) {
+    color: inherit;
+    text-decoration: none;
+  }
+  :where(button, input, textarea, select):where(:not([data-guest] *)) {
+    font: inherit;
+    color: inherit;
+  }
+  button:where(:not([data-guest] *)) {
+    cursor: pointer;
+  }
+}
+:where(h1, h2, h3):where(:not([data-guest] *)) {
+  margin: 0;
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  line-height: 1;
+}
+:where(h2):where(:not([data-guest] *)) {
+  font-size: clamp(2.4rem, 5.6vw, 4.6rem);
+}
+:where(h3):where(:not([data-guest] *)) {
+  font-size: 1.5rem;
+  letter-spacing: -0.03em;
+}
+p:where(:not([data-guest] *)) {
+  margin: 0;
+}
+:where(:not([data-guest] *))::selection {
+  background: var(--foreground);
+  color: var(--background);
+}
+:where(:not([data-guest] *)):focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+/* Typography utility: Geist Mono for small technical details. */
+.monospace {
+  font-family: var(--monospace);
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

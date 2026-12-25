@@ -1,0 +1,9 @@
+{
+  "package": "@sharadox/sharadox-brand-web-library",
+  "all": false,
+  "files": [
+    "icon/rounded/black/brand/add/background/square/black/background/192x192.png",
+    "icon/rounded/black/brand/add/background/square/black/background/512x512.png",
+    "icon/rounded/black/brand/add/background/square/black/background/index.png"
+  ]
+}

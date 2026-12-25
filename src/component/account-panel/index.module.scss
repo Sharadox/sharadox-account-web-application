@@ -1,0 +1,11 @@
+// A card on the site's surface, like sharadox.com's contact form: the account's forms (signing in, authorizing) in it.
+.card {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 560px);
+  margin-inline: auto;
+  padding: clamp(20px, 4vw, 36px);
+  border: 1px solid var(--line-2);
+  border-radius: 16px;
+  background: var(--card);
+}

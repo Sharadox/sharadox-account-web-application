@@ -1,0 +1,6 @@
+{
+  "extends": "@sharadox/type-script-configuration-web-library/next-js-application.json",
+  "compilerOptions": {
+    "paths": { "@sharadox/sharadox-account-web-application/*": ["./src/*"] }
+  }
+}

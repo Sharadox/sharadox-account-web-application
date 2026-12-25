@@ -1,0 +1,18 @@
+node_modules/
+.next/
+.vercel/
+.turbo/
+.env*
+!.env.example
+next-env.d.ts
+*.tsbuildinfo
+documentation/
+test-results/
+playwright-report/
+turbo.json
+/coverage/
+# public/source/: the brand's files are copied there from @sharadox/sharadox-brand-web-library on every install
+# (brand-asset-copy, brand-asset.json); only the site's own folders are committed.
+/public/source/*
+!/public/source/photo/
+!/public/source/fabric-brand/

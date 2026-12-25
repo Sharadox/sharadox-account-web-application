@@ -1,0 +1,6 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "installCommand": "pnpm install --frozen-lockfile",
+  "buildCommand": "TURBO_REMOTE_CACHE_SIGNATURE_KEY=$TURBOREPO_REMOTE_CACHE_SIGNATURE_KEY pnpm exec turbo run build && pnpm database:migrate"
+}

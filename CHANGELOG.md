@@ -1,0 +1,13 @@
+# Changelog
+
+## 0.1.0
+
+- The Sharadox Account at account.sharadox.com, made from the Luis Pires Decor account site without anything specific
+  to that company: signing in and creating an account, Account Settings, the Rules, Sign In with Sharadox and the
+  account API for agents, with sharadox.com's bar, footer, styles and fonts and the lockup "[icon] Sharadox / Account".
+- One sign-in for every `*.sharadox.com` site (`Domain=sharadox.com`), session routes for sharadox.com's bar answering
+  only sharadox.com and this site on the same branch.
+- Development's test accounts, their Authenticator Applications and Reset Test Data (refused until the development
+  database endpoint is set), the daily maintenance with the backup into `sharadox-database`, and the branch files'
+  deletion.
+- Sharadox Verifiable Source License 0.3.0.

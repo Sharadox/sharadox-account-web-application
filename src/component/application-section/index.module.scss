@@ -1,0 +1,4 @@
+// An application's pages take about half a marketing section's space above and below (the bar's height on top).
+.section {
+  padding: calc(72px + clamp(24px, 4vw, 48px)) var(--padding) clamp(48px, 6vw, 80px);
+}
