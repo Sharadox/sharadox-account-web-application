@@ -1,5 +1,11 @@
 # Changelog
 
+What changed in each version of `@sharadox/sharadox-account-web-application`, newest first.
+
+## 0.1.1
+
+The bar's icons are 14 px, and the Avatar sits in the Sign In button's box (the account icon without a picture, active while its menu is open).
+
 ## 0.1.0
 
 - The Sharadox Account at account.sharadox.com, made from the Luis Pires Decor account site without anything specific
