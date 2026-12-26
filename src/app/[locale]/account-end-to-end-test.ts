@@ -15,17 +15,14 @@ import {
 test.describe.configure({ mode: "serial" });
 let ownerAccess: Promise<string> | undefined;
 
-/** The bar's Sign In button: in the bar on wide screens, in the menu on phones. */
-async function accountButton(page: Page, phone: boolean) {
-  if (phone) await page.getByRole("banner").getByRole("button", { name: "Menu", exact: true }).click();
-  return phone
-    ? page.locator("#menu").getByRole("link", { name: "Sign In", exact: true })
-    : page.getByRole("banner").getByRole("link", { name: "Sign In", exact: true });
+/** The bar's Sign In button: in the bar at every width (its icon alone below 1440px, its words still its name). */
+function accountButton(page: Page) {
+  return page.getByRole("banner").getByRole("link", { name: "Sign In", exact: true });
 }
 const owner = (request: Parameters<typeof signInByApi>[0]) =>
   (ownerAccess ??= signInByApi(request, "owner@example.com"));
 
-test("signed out: the bar's Sign In button, and the account leads to signing in", async ({ page }, testInfo) => {
+test("signed out: the bar's Sign In button, and the account leads to signing in", async ({ page }) => {
   await page.goto("/en/access");
   // Signing in comes back to the page that asked for it.
   await expect(page).toHaveURL(/\/en\/authentication\?return=%2Fen%2Faccess$/);
@@ -34,13 +31,10 @@ test("signed out: the bar's Sign In button, and the account leads to signing in"
   await page.goto("/en/rules");
   await expect(page.getByRole("banner").getByRole("button", { name: "Communications" })).toHaveCount(0);
   // Signing in from it comes back to this page.
-  await expect(await accountButton(page, testInfo.project.name === "phone")).toHaveAttribute(
-    "href",
-    "/en/authentication?return=%2Fen%2Frules",
-  );
+  await expect(accountButton(page)).toHaveAttribute("href", "/en/authentication?return=%2Fen%2Frules");
 });
 
-test("a new Email signs up, changes its Name, sees every area, and signs out", async ({ page }, testInfo) => {
+test("a new Email signs up, changes its Name, sees every area, and signs out", async ({ page }) => {
   const identifier = `ana-${unique()}`;
   await signUp(page, `${identifier}@example.com`, identifier);
   const header = page.getByRole("banner");
@@ -88,7 +82,7 @@ test("a new Email signs up, changes its Name, sees every area, and signs out", a
 
   await header.getByRole("button", { name: "Account Menu: Ana Pires" }).click();
   await header.getByRole("button", { name: "Sign Out", exact: true }).click();
-  await expect(await accountButton(page, testInfo.project.name === "phone")).toBeVisible();
+  await expect(accountButton(page)).toBeVisible();
 });
 
 test("one account: no Sign Out of All Accounts, its only Email kept; signed out on a settings page, Sign In again (never the last steps)", async ({
@@ -204,7 +198,7 @@ test("an account under a Ban: the same pages, a notice where it may not read, wh
   const header = page.getByRole("banner");
   await header.getByRole("button", { name: "Account Menu: Rui Pires" }).click();
   await header.getByRole("button", { name: "Sign Out", exact: true }).click();
-  await expect(await accountButton(page, false)).toBeVisible();
+  await expect(accountButton(page)).toBeVisible();
 });
 
 test("agents: everything through the API with an Access, described by /openapi.json and /llms.txt", async ({
@@ -291,7 +285,7 @@ test("Create Access: a type must be chosen, any of the three; each card shows it
     .getByRole("article")
     .filter({ has: page.getByRole("button", { name: "Save" }) });
   // The cookie panel sits over the lower options on a phone until answered.
-  await page.getByRole("button", { name: "Deny", exact: true }).click();
+  await page.getByRole("button", { name: "Got It", exact: true }).click();
   await signedIn.getByRole("button", { name: "Edit" }).click();
   await editing.getByRole("combobox", { name: "Type" }).click();
   await page.getByRole("option", { name: "Artificial Intelligence", exact: true }).click();
