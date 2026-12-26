@@ -38,14 +38,14 @@
     "@sharadox/form-web-library": "0.10.0-development.84",
     "@sharadox/icon-web-library": "0.9.1-development.94",
     "@sharadox/interface-web-library": "0.6.2-development.107",
-    "@sharadox/internationalization-web-library": "0.5.0-development.54",
+    "@sharadox/internationalization-web-library": "0.5.2-development.82",
     "@sharadox/metadata-web-library": "0.13.0-development.90",
     "@sharadox/pointer-web-library": "0.5.1-development.65",
     "@sharadox/privacy-web-library": "0.7.3-development.83",
     "@sharadox/protection-web-library": "0.2.2-development.42",
     "@sharadox/scroll-web-library": "0.7.5-development.82",
-    "@sharadox/sharadox-brand-web-library": "0.5.0-account.33",
-    "@sharadox/sharadox-web-library": "0.61.0-account.254",
+    "@sharadox/sharadox-brand-web-library": "0.5.0",
+    "@sharadox/sharadox-web-library": "0.61.0-development.263",
     "@sharadox/style-web-library": "0.3.3-development.66",
     "@sharadox/web-library": "0.12.1-development.75",
     "geist": "^1.9.2",
@@ -61,7 +61,8 @@
       "@parcel/watcher"
     ],
     "overrides": {
-      "@sharadox/interface-web-library": "0.6.2-development.107"
+      "@sharadox/interface-web-library": "0.6.2-development.107",
+      "@sharadox/time-web-library": "0.5.1-development.68"
     }
   },
   "devDependencies": {
