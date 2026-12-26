@@ -59,11 +59,7 @@
   "pnpm": {
     "ignoredBuiltDependencies": [
       "@parcel/watcher"
-    ],
-    "overrides": {
-      "@sharadox/account-web-library": "0.31.20-development.348",
-      "@sharadox/interface-web-library": "0.6.5-development.123"
-    }
+    ]
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.16",
