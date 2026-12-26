@@ -2,9 +2,9 @@ type Environment = Record<string, string | undefined>;
 
 /**
  * The Neon endpoint of the development database (project sharadox-database, branch `development`): the only one a
- * reset may touch. A placeholder until the project exists: no real address matches it, so every reset is refused.
+ * reset may touch. Project soft-leaf-47717076, branch br-fragrant-firefly-blpd53yb.
  */
-export const DEVELOPMENT_DATABASE_ENDPOINT = "ep-sharadox-development-placeholder";
+export const DEVELOPMENT_DATABASE_ENDPOINT = "ep-old-haze-blaai7jm";
 
 /**
  * The Neon endpoint a database address reaches (`ep-…`, the pooler's too), or undefined for anything else.
