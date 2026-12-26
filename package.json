@@ -45,7 +45,7 @@
     "@sharadox/protection-web-library": "0.2.2-development.42",
     "@sharadox/scroll-web-library": "0.7.5-development.82",
     "@sharadox/sharadox-brand-web-library": "0.5.0-account.33",
-    "@sharadox/sharadox-web-library": "0.60.0-account.251",
+    "@sharadox/sharadox-web-library": "0.61.0-account.254",
     "@sharadox/style-web-library": "0.3.3-development.66",
     "@sharadox/web-library": "0.12.1-development.75",
     "geist": "^1.9.2",
