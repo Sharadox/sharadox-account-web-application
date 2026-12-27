@@ -13,6 +13,10 @@ import { EVENT_REMINDER } from "@sharadox/sharadox-account-web-application/serve
 import { TEST_ACCOUNTS } from "@sharadox/sharadox-account-web-application/server/test-account";
 import { createTestAccount } from "@sharadox/account-web-library/test-account";
 import { readAccountApplicationEntry } from "@sharadox/account-web-library/application-entry-read";
+import { createAccess } from "@sharadox/account-web-library/access-create";
+import { readAccess } from "@sharadox/account-web-library/access-read";
+import { mayEach } from "@sharadox/account-web-library/authorization-check";
+import { issuePunishment } from "@sharadox/account-web-library/punishment-issue";
 
 let testServer: TestServer;
 beforeAll(async () => {
@@ -47,11 +51,20 @@ test("Sharadox Calendar and Sharadox Credentials, sub-Applications of the Sharad
   // (create, read) so the product's own tokens reach the key routes (account-web-library 0.36).
   for (const [index, name] of (["calendar", "credentials"] as const).entries()) {
     const product = PRODUCT_APPLICATIONS[index]!;
-    expect(product.actions.map(({ identifier }) => identifier)).toEqual([name, "account-key"]);
+    expect(product.actions.map(({ identifier }) => identifier)).toEqual([
+      name,
+      "account-key",
+      "folder",
+      "item",
+      "folder-member",
+    ]);
     expect(Object.keys(product.actions[1]!.ways).sort()).toEqual(["create", "read"]);
     expect(product.roles[0]!.actions).toEqual({
       [name]: ["create", "read", "write", "delete"],
       "account-key": ["create", "read"],
+      folder: ["create", "read", "write", "delete"],
+      item: ["create", "read", "write", "delete"],
+      "folder-member": ["create", "read", "write", "delete"],
     });
   }
   expect(PRODUCT_APPLICATIONS.every(({ languages }) => languages?.join() === "pt")).toBe(true);
@@ -143,4 +156,68 @@ test("set up with the account system: their Index and Ban Roles, the Index Role 
         .map((row) => row.identifier)
         .sort(),
     ).toEqual(["calendar-index", "credentials-index"]);
+});
+
+test("a banned account still reads (and so exports) its folders, items and sharing, and is refused every other way", async () => {
+  const banServer = await createTestServer();
+  banServer.server.application = { ...banServer.server.application, identifier: ACCOUNT_APPLICATION.identifier };
+  try {
+    const prepared = (await prepareAccountSystem(banServer.server, {
+      owner: { name: "Owner", identifier: "Owner", email: "owner@example.com" },
+      rules: preparedRules(),
+      subApplications: PRODUCT_APPLICATIONS,
+    }))!;
+    const { server } = banServer;
+    const { database } = server;
+    const ways = ["folder", "item", "folder-member"].flatMap((actionIdentifier) =>
+      (["read", "create", "write", "delete"] as const).map((way) => ({ actionIdentifier, way })),
+    );
+    const banned = await createTestAccount(database, "banned", {
+      applicationIdentifier: ACCOUNT_APPLICATION.identifier,
+    });
+    const normal = await createTestAccount(database, "normal", {
+      applicationIdentifier: ACCOUNT_APPLICATION.identifier,
+    });
+    // Let in while closed, as the owner would.
+    for (const { rolePrefix } of PRODUCT_APPLICATIONS)
+      for (const { accountId } of [banned, normal]) {
+        const { id: roleId } = await database
+          .selectFrom("role")
+          .select("id")
+          .where("identifier", "=", `${rolePrefix}-entry`)
+          .executeTakeFirstOrThrow();
+        await database.insertInto("account_role").values({ account_id: accountId, role_id: roleId }).execute();
+      }
+    // A permanent Ban (Illegal Content), as test-permanent-ban's.
+    const rule = await database
+      .selectFrom("rule")
+      .select("id")
+      .where("identifier", "=", "illegal-content")
+      .executeTakeFirstOrThrow();
+    await issuePunishment(server, {
+      actorAccountId: prepared.ownerAccountId,
+      ruleId: rule.id,
+      accountId: banned.accountId,
+    });
+    for (const [account, isBanned] of [
+      [banned, true],
+      [normal, false],
+    ] as const) {
+      const { token } = await createAccess(database, {
+        type: "human",
+        accountId: account.accountId,
+        applicationId: prepared.applicationId,
+        authenticatedAt: new Date(),
+      });
+      const access = (await readAccess(database, { token, applicationIdentifier: ACCOUNT_APPLICATION.identifier }))!;
+      for (const { identifier: applicationIdentifier } of PRODUCT_APPLICATIONS)
+        expect(await mayEach(database, { access, applicationIdentifier, ways })).toEqual(
+          ways.map(({ way }) =>
+            !isBanned || way === "read" ? { allowed: true } : { allowed: false, reason: "prohibition" },
+          ),
+        );
+    }
+  } finally {
+    await banServer.close();
+  }
 });
