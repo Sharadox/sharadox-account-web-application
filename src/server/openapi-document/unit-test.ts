@@ -143,7 +143,12 @@ test("the key routes too: passkeys, Sign In With a Passkey and the end-to-end ke
   expect(paths["/api/account/key/create"]!.post).toMatchObject({ "x-action": "account-key", "x-way": "create" });
   expect(paths["/api/passkey/authentication/start"]!.post!.security).toEqual([]);
   expect(paths["/api/passkey/registration/start"]!.post).toMatchObject({ "x-action": "passkey", "x-way": "create" });
-  expect(paths["/api/access/key/set"]!.post).toMatchObject({ "x-action": "account-key", "x-way": "write" });
+  // An Access's own keys ask create (what the products declare): a product's agent registers its keys.
+  expect(paths["/api/access/key/set"]!.post).toMatchObject({ "x-action": "account-key", "x-way": "create" });
+  // What a token is: the Access alone, a GET.
+  expect(paths["/api/access/self/read"]!.get).toMatchObject({ security: [{ access: [] }] });
+  expect(paths["/api/access/self/read"]!.get!["x-action"]).toBeUndefined();
+  expect(paths["/api/access/self/read"]!.get!.summary).toContain("accessId");
   const { description } = (openApiDocument("https://sharadox.com") as { info: { description: string } }).info;
   expect(description).toContain('{ "status": "done", "result": … }');
 });

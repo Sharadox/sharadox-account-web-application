@@ -22,7 +22,7 @@ with the Vercel Remote Cache, Sass modules, ESLint, Prettier, Vitest, Playwright
   `/<locale>/authorization` (Sign In with Sharadox); `/<locale>/communication/disable`; `/<locale>/rules`.
 - `/api/account/…`, `/api/oauth/…`, `/api/communication/disable`, `/api/communication/send`, `/api/maintenance`, `/api/test-data/reset`,
   `/api/session/…`, the key routes (`/api/passkey/…`, `/api/account/key/…`, `/api/account/public-key/read`,
-  `/api/access/key/set`), `/avatar/<file>`, `/openapi.json`, `/llms.txt`.
+  `/api/access/key/set`, `/api/access/self/read`), `/avatar/<file>`, `/openapi.json`, `/llms.txt`.
 
 Account Settings and the sign-in pages are `noindex`; the Rules and the rest are open to search engines and AI
 crawlers (`robots.ts`, `sitemap.ts`).
