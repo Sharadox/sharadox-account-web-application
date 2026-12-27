@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/sharadox-account-web-application`, newest first.
 
+## 0.1.3
+
+Header logos by the owner's rule (2026-12-26): the plain owner logo, the same on phones, one link to the owner's home.
+
 ## 0.1.2
 
 The sign-in page only loads while nobody touches it: account-web-library 0.31.22 starts the proof of work (and the challenge server action that wakes BotID) at the first touch, and 0.31.21 / sharadox-web-library 0.61.4 keep the database client out of the browser.

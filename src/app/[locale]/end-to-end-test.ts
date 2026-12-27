@@ -5,29 +5,29 @@ import { SITE } from "@sharadox/sharadox-web-library/content/site";
 import { signUp, unique } from "@sharadox/sharadox-account-web-application/test/end-to-end-account";
 
 // The account site (account.sharadox.com) looks and moves exactly like sharadox.com: its bar and footer, with the
-// "[icon] Sharadox / Account" lockup as two links (sharadox.com's home, then the account's), and every section link of
+// owner's logo, the Sharadox logotype (one link to sharadox.com's home: the account isn't a product), and every section link of
 // the main site's leading there (production outside Vercel, as in these tests).
 
-for (const locale of ["en", "pt"] as const)
-  test(`the bar's lockup is two links side by side, "Sharadox" to sharadox.com and "Sharadox Account" home (${locale})`, async ({
-    page,
-  }) => {
+for (const [locale, name] of [
+  ["en", "Sharadox Home"],
+  ["pt", "Página Inicial da Sharadox"],
+] as const)
+  test(`the bar's logo is the Sharadox logotype, one link to sharadox.com's home (${locale})`, async ({ page }) => {
     await page.goto(`/${locale}/rules`);
     const banner = page.getByRole("banner");
-    const mark = banner.getByRole("link", { name: "Sharadox", exact: true });
-    const word = banner.getByRole("link", { name: "Sharadox Account", exact: true });
-    await expect(mark).toHaveAttribute("href", `${SITE.url}/${locale}`);
-    await expect(word).toHaveAttribute("href", `/${locale}`);
-    const [left, right] = [(await mark.boundingBox())!, (await word.boundingBox())!];
-    // Every Sharadox site's logo is one size, and the two parts sit on one line, the word right after the mark.
-    expect(Math.abs(left.y + left.height / 2 - (right.y + right.height / 2))).toBeLessThan(1);
-    expect(right.x).toBeGreaterThanOrEqual(left.x + left.width - 1);
+    const logo = banner.getByRole("link", { name, exact: true });
+    await expect(logo).toHaveAttribute("href", `${SITE.url}/${locale}`);
+    // The logotype alone, 28 pixels high, the same on phones; no lockup, no second link.
+    const drawings = logo.locator("svg:visible");
+    await expect(drawings).toHaveCount(1);
+    expect((await drawings.first().boundingBox())!.height).toBe(28);
+    await expect(banner.getByRole("link", { name: /Sharadox Account/ })).toHaveCount(0);
   });
 
 test("on the narrowest phone (320 px) the bar still fits: nothing scrolls sideways", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/en/rules");
-  await expect(page.getByRole("banner").getByRole("link", { name: "Sharadox Account", exact: true })).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("link", { name: "Sharadox Home", exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });
 

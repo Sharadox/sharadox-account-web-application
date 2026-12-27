@@ -13,7 +13,7 @@ import { accountSitePages } from "@sharadox/sharadox-account-web-application/con
 async function drawCard(options: ShareCardPage & { locale: Locale; width: number; height: number }) {
   "use cache";
   cacheLife("max");
-  // The account site's own lockup ("[icon] Sharadox / Account") and address on every card.
+  // The Sharadox logotype (the account isn't a product) and the account site's address on every card.
   return new Uint8Array(
     await (await renderShareImage({ ...options, product: "account", site: "account.sharadox.com" })).arrayBuffer(),
   );

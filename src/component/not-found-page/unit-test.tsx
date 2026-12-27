@@ -38,12 +38,14 @@ test("speaks the language of the address and keeps the rest of it in the languag
   expect(screen.getByRole("link", { name: "EN" }).getAttribute("href")).toBe("/en/nada");
 });
 
-test("the same bar and footer as every other page of the site: the Account lockup, the main site's sections, the account part", async () => {
+test("the same bar and footer as every other page of the site: the owner's logo, the main site's sections, the account part", async () => {
   history.replaceState(null, "", "/pt/nada?de=email");
   await act(async () => render(<NotFoundPage mainSite={MAIN_SITE} />));
   const header = screen.getByRole("banner");
-  expect(header.querySelector('a[aria-label="Sharadox"]')?.getAttribute("href")).toBe(`${MAIN_SITE}/pt`);
-  expect(header.querySelector('a[aria-label="Sharadox Account"]')?.getAttribute("href")).toBe("/pt");
+  expect(header.querySelector('a[aria-label="Página Inicial da Sharadox"]')?.getAttribute("href")).toBe(
+    `${MAIN_SITE}/pt`,
+  );
+  expect(header.querySelector('a[aria-label="Sharadox Account"]')).toBeNull();
   // The account part, read from this site's own session route; the Sign In button comes back to the 404's address; the footer's Account leads to Account Settings.
   expect(new Set(requests)).toEqual(new Set(["/api/session/read"]));
   expect(screen.getByRole("link", { name: "Iniciar Sessão" }).getAttribute("href")).toBe(

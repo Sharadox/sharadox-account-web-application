@@ -11,7 +11,7 @@ import type { NotFoundPageProperties } from "@sharadox/sharadox-account-web-appl
 const THIS_SITE = "";
 
 /**
- * The whole 404 page, with the same bar and footer as every other page of the site: the "[icon] Sharadox / Account" lockup, the
+ * The whole 404 page, with the same bar and footer as every other page of the site: the owner's logo, the
  * main site's sections (at `mainSite`) and the account part, read in the browser from this site's own session routes
  * (as the main site's bar reads them). Not-found pages get no route parameters, so the language comes from the
  * address: its first segment when it is a published locale, otherwise the default. The language switch keeps the rest
