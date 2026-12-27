@@ -4,7 +4,7 @@ What changed in each version of `@sharadox/sharadox-account-web-application`, ne
 
 ## 0.2.1
 
-account-web-library 0.36 (post-quantum passkeys, key operations in the caller's transaction, public-key read by Identifier or account id, account-key may() for products' tokens) and interface 0.7.1; Calendar and Credentials declare account-key (create, read) in their Index Roles; the passkey sign-in test runs again.
+account-web-library 0.36 (post-quantum passkeys, key operations in the caller's transaction, public-key read by Identifier or account id, account-key may() for products' tokens) and interface 0.7.1; Calendar and Credentials declare account-key (create, read) in their Index Roles; the passkey sign-in test runs again. One copy of interface-web-library (a pnpm override while sharadox-web-library still asks for ^0.6.5): with two, the account library's notifications went to a provider that wasn't mounted, so "Test data reset." never showed.
 
 ## 0.2.0
 
