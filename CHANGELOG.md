@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/sharadox-account-web-application`, newest first.
 
+## 0.2.1
+
+account-web-library 0.36 (post-quantum passkeys, key operations in the caller's transaction, public-key read by Identifier or account id, account-key may() for products' tokens) and interface 0.7.1; Calendar and Credentials declare account-key (create, read) in their Index Roles; the passkey sign-in test runs again.
+
 ## 0.2.0
 
 Passkeys (Sign In With a Passkey, the Passkeys list), the Encryption area, the account's key routes for agents and the domain's products (Calendar, Credentials), the products as sub-Applications in the seed, and the personal columns encrypted on the server (account-web-library 0.35, field keys from FIELD_ENCRYPTION_KEYS and FIELD_INDEX_KEY).

@@ -47,13 +47,6 @@ export interface AccountOperation<Input = unknown> {
    * account and per address), and the account's quota of that kind of row, all before it runs.
    */
   creates?: { proof: boolean; quota?: AccountQuotaKind };
-  /**
-   * It runs its own transaction on the database (account-web-library's passkey registration, account key setup and
-   * passkey wrap call `database.transaction()`, which a transaction can't): run outside the caller's acting transaction,
-   * so its rows record no Application Account, as the library's key routes do. Until the library runs them in the
-   * caller's transaction (`inTransaction`).
-   */
-  ownTransaction?: true;
   /** What it changes: the calling account's cached data, or every account's (another account's too). */
   changes?: "account" | "everyone";
   run: (context: RunContext, input: Input) => Promise<OperationResult>;

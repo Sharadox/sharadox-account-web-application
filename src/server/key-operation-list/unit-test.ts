@@ -85,6 +85,12 @@ test("a passkey added, the account's keys set up and opened by it, then the pass
     generation: 1,
   });
   expect(await call("account-key-create", TEST_ACCOUNT_SETUP)).toEqual({ status: "refused", reason: "exists" });
+  // Run acting as the caller (the library runs them in the caller's transaction): the rows record who made them.
+  const { database } = testServer.server;
+  for (const table of ["passkey", "account_key"] as const)
+    expect((await database.selectFrom(table).select("created_by").executeTakeFirstOrThrow()).created_by).toEqual(
+      expect.any(String),
+    );
   expect(
     await call("account-key-passkey-wrap-add", {
       passkeyId,

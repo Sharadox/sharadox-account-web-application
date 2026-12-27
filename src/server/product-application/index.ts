@@ -10,15 +10,32 @@ const EVERY_WAY = {
   delete: { requiresAuthentication: false },
 } as const;
 
-/** A product of the domain whose sign-in is the Sharadox Account's: one Action done in every way. */
+/** Creating and reading the account's end-to-end keys, which the product's own tokens need (account-web-library 0.36). */
+const ACCOUNT_KEY_WAYS = {
+  create: { requiresAuthentication: false },
+  read: { requiresAuthentication: false },
+} as const;
+
+/**
+ * A product of the domain whose sign-in is the Sharadox Account's: its Action in every way, and account-key (create,
+ * read). The product site declares exactly the same (set-up is exact, so two declarations must match).
+ */
 const product = (name: "calendar" | "credentials"): SubApplicationSetUp => {
-  const actions: readonly AccountAction[] = [{ identifier: name, ways: EVERY_WAY }];
+  const actions: readonly AccountAction[] = [
+    { identifier: name, ways: EVERY_WAY },
+    { identifier: "account-key", ways: ACCOUNT_KEY_WAYS },
+  ];
   return {
     identifier: `sharadox-${name}-web-application`,
     parentIdentifier: ACCOUNT_APPLICATION.identifier,
     rolePrefix: name,
     actions,
-    roles: [{ identifier: `${name}-index`, actions: { [name]: ["create", "read", "write", "delete"] } }],
+    roles: [
+      {
+        identifier: `${name}-index`,
+        actions: { [name]: ["create", "read", "write", "delete"], "account-key": ["create", "read"] },
+      },
+    ],
     languages: ["pt"],
   };
 };

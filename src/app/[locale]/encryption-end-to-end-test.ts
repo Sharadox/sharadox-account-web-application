@@ -63,9 +63,7 @@ test("a passkey is added in Authentication from the device", async ({ page, brow
   await expect(passkeys.getByText("No passkey yet.")).toHaveCount(0);
 });
 
-// Fixme until account-web-library accepts ML-DSA signatures: @simplewebauthn/server offers ML-DSA-44 first, Chromium's
-// virtual authenticator takes it, and its 2420-byte signature is over AUTHENTICATION_RESPONSE_SHAPE's 1024 characters.
-test.fixme("a passkey signs in again with no Identifier", async ({ page, browserName }) => {
+test("a passkey signs in again with no Identifier", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "the virtual authenticator is Chromium's");
   await addVirtualAuthenticator(page);
   const identifier = `pia-${unique()}`;
