@@ -160,3 +160,16 @@ test("lists the products' Communication sending, with the products' own Access",
   expect(document.components.securitySchemes.applicationAccess).toEqual({ type: "http", scheme: "bearer" });
   expect(document.components.securitySchemes.access).toEqual({ type: "http", scheme: "bearer" });
 });
+
+test("a closed product answers 403 closed: on its key routes, and on access/create for an account it doesn't let in", () => {
+  const paths = document.paths as unknown as Record<
+    string,
+    Record<string, { summary: string; responses: Record<string, { description: string }> }>
+  >;
+  expect(paths["/api/account/access/create"]!.post!.responses.default!.description).toContain("403 authorization");
+  for (const route of [paths["/api/account/access/create"]!.post!, paths["/api/account/public-key/read"]!.get!])
+    expect(route.responses.default!.description).toMatch(/403 [^)]*closed/);
+  expect(paths["/api/account/access/create"]!.post!.summary).toContain("`closed`");
+  const { description } = (openApiDocument("https://sharadox.com") as { info: { description: string } }).info;
+  expect(description).toContain("Sharadox Calendar and Sharadox Credentials are not open yet");
+});

@@ -6,6 +6,7 @@ import type { TestServer } from "@sharadox/account-web-library/test-server/type"
 import { setAvatar } from "@sharadox/account-web-library/avatar-set";
 import { createTestImage } from "@sharadox/account-web-library/test-image";
 import { ACCOUNT_APPLICATION } from "@sharadox/sharadox-web-library/content/account";
+import { createTestAccount } from "@sharadox/account-web-library/test-account";
 
 const shared = vi.hoisted(() => ({
   testServer: undefined as unknown as TestServer,
@@ -82,6 +83,33 @@ test("everything made since goes, and the seed is back: the owner and the test a
   expect(await server.database.selectFrom("issued_punishment").select("id").execute()).toHaveLength(3);
   expect(await server.database.selectFrom("punishment_review").select("id").execute()).toHaveLength(1);
   expect(await server.database.selectFrom("account").where("id", "=", owner.id).select("id").execute()).toEqual([]);
+});
+
+test("after a reset the seed lets the owner and the test accounts into the closed products again, no one else", async () => {
+  const { server } = shared.testServer;
+  await prepareAccountServer(server, deployed);
+  expect(await resetTestData(deployed)).toMatchObject({ status: "done" });
+  const later = await createTestAccount(server.database, "later-account");
+  const holders = await server.database
+    .selectFrom("account_role")
+    .innerJoin("role", "role.id", "account_role.role_id")
+    .select(["role.identifier", "account_role.account_id"])
+    .where("role.identifier", "in", ["calendar-entry", "credentials-entry"])
+    .execute();
+  const seeded = await Promise.all(
+    ["Sharadox", "test-normal", "test-temporary-ban", "test-permanent-ban", "test-punishment-review"].map(
+      (identifier) => accountIdOf(server, identifier),
+    ),
+  );
+  for (const role of ["calendar-entry", "credentials-entry"])
+    expect(
+      holders
+        .filter(({ identifier }) => identifier === role)
+        .map(({ account_id }) => account_id)
+        .sort(),
+    ).toEqual([...seeded].sort());
+  expect(holders.map(({ account_id }) => account_id)).not.toContain(later.accountId);
+  expect(await server.database.selectFrom("application_closed").select("id").execute()).toHaveLength(2);
 });
 
 test("a file whose object won't go: refused, the rows kept", async () => {

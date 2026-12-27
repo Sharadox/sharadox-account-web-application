@@ -8,6 +8,9 @@ import { prepareAccountSystem } from "@sharadox/account-web-library/account-prep
 import { createAccess } from "@sharadox/account-web-library/access-create";
 import { KEY_ROUTE_PATHS } from "@sharadox/account-web-library/key-route-answer";
 import { preparedRules } from "@sharadox/sharadox-web-library/content/account-rule";
+import { setUpSubApplication } from "@sharadox/account-web-library/sub-application-set-up";
+import { createTestAccount } from "@sharadox/account-web-library/test-account";
+import { CALENDAR_APPLICATION } from "@sharadox/sharadox-web-library/content/product-application";
 import { KEY_ROUTE_PREFIXES, answerSiteKeyRoute } from "@sharadox/sharadox-account-web-application/server/key-route";
 
 // The site's own server, when a route gives none.
@@ -118,6 +121,41 @@ test("the cookies are this environment's own: production's cookie means nothing 
   vi.stubEnv("VERCEL_ENV", "preview");
   vi.stubEnv("VERCEL_GIT_COMMIT_REF", "development");
   expect((await ask("https://development.calendar.sharadox.com", `__Secure-access=${token}`)).status).toBe(401);
+});
+
+test("Sharadox Calendar is closed: a key of an account not let in gets 403 closed on a product key route", async () => {
+  const { database } = testServer.server;
+  await setUpSubApplication(testServer.server, {
+    ...CALENDAR_APPLICATION,
+    parentIdentifier: testServer.server.application.identifier,
+  });
+  const calendar = await database
+    .selectFrom("application")
+    .select("id")
+    .where("identifier", "=", CALENDAR_APPLICATION.identifier)
+    .executeTakeFirstOrThrow();
+  const owner = await database
+    .selectFrom("application")
+    .select("owner_account_id")
+    .where("id", "=", calendar.id)
+    .executeTakeFirstOrThrow();
+  // A key of the product's (made before it was closed, or by hand): the account was never let in.
+  const later = await createTestAccount(database, "later-account");
+  const keyOf = async (accountId: string) =>
+    (await createAccess(database, { type: "artificial-intelligence", accountId, applicationId: calendar.id })).token;
+  const read = (bearer: string) =>
+    answerSiteKeyRoute(
+      new Request("https://development.account.sharadox.com/api/account/public-key/read", {
+        headers: { authorization: `Bearer ${bearer}` },
+      }),
+      ["account", "public-key", "read"],
+      testServer.server,
+    );
+  const refused = await read(await keyOf(later.accountId));
+  expect(refused.status).toBe(403);
+  expect(await refused.json()).toEqual({ status: "refused", reason: "closed" });
+  // The owner holds the entry Role: let in.
+  expect((await read(await keyOf(owner.owner_account_id))).status).toBe(200);
 });
 
 test("every key route is mounted under one of the site's catch-all routes", () => {

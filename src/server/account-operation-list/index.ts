@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { createAccess } from "@sharadox/account-web-library/access-create";
-import { findGrantableApplicationId } from "@sharadox/account-web-library/grantable-application";
+import { findGrantableApplication } from "@sharadox/account-web-library/grantable-application";
 import { deleteAccess, deleteAllAccesses } from "@sharadox/account-web-library/access-delete";
 import { listAccesses } from "@sharadox/account-web-library/access-list";
 import { ACCESS_TYPES } from "@sharadox/account-web-library/access-type";
@@ -719,7 +719,7 @@ export const ACCOUNT_OPERATIONS = [
     name: "access-create",
     path: "access/create",
     summary:
-      "Creates an Access valid in one Application, of the required `type` (no default): `human` (a person), `artificial-intelligence` (a key for an artificial intelligence agent) or `application` (a key for a program's code, acting as the account). The type only identifies it; Roles and its specific Authorizations decide what it may do. Without expiration or until a date, with or without specific Authorizations (ways of that Application's Actions). Its token is shown once.",
+      "Creates an Access valid in one Application, of the required `type` (no default): `human` (a person), `artificial-intelligence` (a key for an artificial intelligence agent) or `application` (a key for a program's code, acting as the account). The type only identifies it; Roles and its specific Authorizations decide what it may do. Without expiration or until a date, with or without specific Authorizations (ways of that Application's Actions). Its token is shown once. A product not open yet (closed) refuses with `closed` (403) for an account it doesn't let in.",
     access: { action: "access", way: "create" },
     input: z.object({
       type: ACCESS_TYPE,
@@ -736,12 +736,16 @@ export const ACCOUNT_OPERATIONS = [
     run: async ({ server, accountId, now }, input) => {
       const expiresAt = input.expiresAt ? new Date(input.expiresAt) : null;
       if (expiresAt && expiresAt.getTime() <= now) return refused("expires-invalid");
-      // The site's own Application or one of its sub-Applications (a product), never another.
-      const applicationId = await findGrantableApplicationId(server.database, {
+      // The site's own Application or one of its sub-Applications (a product), never another; a closed one only for
+      // the accounts it lets in (`closed`, 403), so no key exists for an account it refuses.
+      const grantable = await findGrantableApplication(server.database, {
         applicationId: await serverApplicationId(server),
         applicationIdentifier: input.applicationIdentifier,
+        accountId,
+        now,
       });
-      if (!applicationId) return refused("application");
+      if (!grantable.found) return refused(grantable.reason);
+      const { applicationId } = grantable;
       const authorizations = await actionWays(server, applicationId, input.authorizations ?? []);
       if (!authorizations) return refused("action");
       const created = await createAccess(server.database, {

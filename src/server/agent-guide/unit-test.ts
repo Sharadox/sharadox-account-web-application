@@ -26,6 +26,8 @@ test("tells agents where the API is, how to authenticate, and the limits", () =>
     "POST /api/communication/send",
     "client_credentials",
     "event-reminder",
+    "not open yet",
+    "`closed`, 403",
   ])
     expect(ACCOUNT_AGENT_GUIDE).toContain(part);
 });

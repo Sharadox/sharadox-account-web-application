@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/sharadox-account-web-application`, newest first.
 
+## 0.3.4
+
+Sharadox Calendar and Sharadox Credentials are closed: only the owner and the test accounts get in; access/create refuses a closed product with `closed` (403) for anyone else, and the API documents it.
+
 ## 0.3.3
 
 On development, the seed gives the products' sub-Applications their known client_credentials secrets from TEST_APPLICATION_SECRETS, so Sharadox Calendar keeps signing in as itself after every test data reset.
