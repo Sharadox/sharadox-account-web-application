@@ -15,6 +15,7 @@ import {
   requestCodeAction,
   startActionAuthenticationAction,
   startAuthenticationAction,
+  startPasskeyAction,
 } from "@sharadox/sharadox-account-web-application/action/account";
 import { safeReturnAddress } from "@sharadox/sharadox-account-web-application/server/return-address";
 import { readSignedIn } from "@sharadox/sharadox-account-web-application/server/signed-in";
@@ -47,6 +48,7 @@ async function Authentication({
       rulesHref={`/${locale}${ACCOUNT_PATH.rules}`}
       challenge={challengeAction.bind(null, locale)}
       start={startAuthenticationAction.bind(null, locale)}
+      startPasskey={startPasskeyAction.bind(null, locale)}
       requestCode={requestCodeAction.bind(null, locale)}
       prove={proveAction.bind(null, locale)}
       complete={completeAction.bind(null, locale)}
@@ -57,7 +59,7 @@ async function Authentication({
 }
 
 /**
- * Signing in, creating an account, adding another account to this browser (`?add`), or proving it's you before an
+ * Signing in (with an Identifier, an Email or a passkey: Sign In With a Passkey), creating an account, adding another account to this browser (`?add`), or proving it's you before an
  * Action (`?confirm`), then back to `?return` (checked: `safeReturnAddress`), Account Settings without one; on a
  * development deployment, Reset Test Data below. Someone signed in, doing neither, goes straight there.
  */
@@ -66,7 +68,7 @@ export default async function AccountAuthentication({ params, searchParams }: Pa
   return (
     <>
       <AccountPanel>
-        <Suspense fallback={<AuthenticationScreenFallback locale={locale} />}>
+        <Suspense fallback={<AuthenticationScreenFallback locale={locale} passkey />}>
           <Authentication locale={locale} searchParams={searchParams} />
         </Suspense>
       </AccountPanel>

@@ -28,7 +28,10 @@ import {
   cachedApplicationAccounts,
   cachedPunishmentReviews,
   cachedProfile,
+  readEncryptionScreenState,
+  readPasskeyPage,
 } from "@sharadox/sharadox-account-web-application/server/account-data";
+import type { EncryptionScreenState } from "@sharadox/account-web-library/encryption-panel/type";
 import { readSignedIn } from "@sharadox/sharadox-account-web-application/server/signed-in";
 
 // The data of the account in use, each piece a Promise for one screen's card (read inside that card's Suspense, so
@@ -127,6 +130,20 @@ export const authenticatorApplicationData = (cursor: string | null = null) =>
   page(cursor, ["authentication-method", "read"], (accountId, _accessId, at) =>
     cachedAuthenticatorApplications(accountId, at),
   );
+/** For `PasskeyPanel`. */
+export const passkeyData = (cursor: string | null = null) =>
+  page(cursor, ["authentication-method", "read"], (accountId, _accessId, at) => readPasskeyPage(accountId, at));
+/** Nothing to show: signed out, or not allowed to read the keys. */
+const NO_ENCRYPTION: EncryptionScreenState = {
+  accountId: "",
+  setUp: false,
+  generation: null,
+  recoveryPhraseMadeAt: null,
+  passkeys: [],
+};
+/** For `EncryptionPanel`: the account's keys' state. */
+export const encryptionStateData = () =>
+  current(["account-key", "read"], (accountId) => readEncryptionScreenState(accountId), NO_ENCRYPTION);
 /** For `AccessPanel`. */
 export const accessData = (cursor: string | null = null) => page(cursor, ["access", "read"], cachedAccesses);
 /** For `CommunicationInbox` and the bell: the bell's Communications. */

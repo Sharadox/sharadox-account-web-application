@@ -36,7 +36,7 @@ export interface OperationOutcome {
  * Role's, beats any Permission, and a way that needs it asks for a recent Authentication), then, for operations that
  * create rows, the proof of work, the rate limits of row creation and the account's quota. Nothing runs unless all of
  * it passes. A list's cursor made by another list is refused as `input` too. With an Access, the operation runs acting as the caller's Application Account (`asActor`), so every row
- * it makes or changes records who did it.
+ * it makes or changes records who did it (but an operation that runs its own transaction, `ownTransaction`).
  *
  * @example
  * const { result, changes } = await runAccountOperation(ACCOUNT_OPERATIONS, "account-name-set", { name }, context);
@@ -72,11 +72,12 @@ export async function runAccountOperation(
   }
   let result: OperationResult;
   try {
-    result = access
-      ? await acting(server, access, (actingServer) =>
-          operation.run({ ...context, server: actingServer, accountId }, parsed.data),
-        )
-      : await operation.run({ ...context, accountId }, parsed.data);
+    result =
+      access && !operation.ownTransaction
+        ? await acting(server, access, (actingServer) =>
+            operation.run({ ...context, server: actingServer, accountId }, parsed.data),
+          )
+        : await operation.run({ ...context, accountId }, parsed.data);
   } catch (error) {
     // A cursor shaped right but made by another list.
     if (error instanceof PageInputError) return { result: refused("input") };

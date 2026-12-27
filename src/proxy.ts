@@ -13,5 +13,8 @@ export function proxy(request: NextRequest): NextResponse {
 export const config = {
   // Account Settings: `/<locale>` (Profile) and `/<locale>/<area>` (account-web-library's ACCOUNT_AREAS). Constants
   // only: Next.js reads them at build.
-  matcher: ["/(en|pt)", "/(en|pt)/(authentication-methods|access|communications|applications|punishments|data)"],
+  matcher: [
+    "/(en|pt)",
+    "/(en|pt)/(authentication-methods|encryption|access|communications|applications|punishments|data)",
+  ],
 };

@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { sql } from "kysely";
 import { createAccess } from "@sharadox/account-web-library/access-create";
 import { deleteAccess, deleteAllAccesses } from "@sharadox/account-web-library/access-delete";
 import { listAccesses } from "@sharadox/account-web-library/access-list";
@@ -34,6 +33,9 @@ import { listAuthenticationMethods } from "@sharadox/account-web-library/authent
 import { setAuthenticationMethodRequired } from "@sharadox/account-web-library/authentication-method-require";
 import { proveAuthenticationMethod } from "@sharadox/account-web-library/authentication-prove";
 import { startActionAuthentication, startAuthentication } from "@sharadox/account-web-library/authentication-start";
+import { startAuthenticationPasskey } from "@sharadox/account-web-library/authentication-passkey-start";
+import { readEncryptionState } from "@sharadox/account-web-library/encryption-state-read";
+import { listPasskeys } from "@sharadox/account-web-library/passkey-list";
 import { isIndexRoleIdentifier } from "@sharadox/sharadox-account-web-application/server/index-role-check";
 import { removeAuthenticatorApplication } from "@sharadox/account-web-library/authenticator-application-delete";
 import {
@@ -82,6 +84,7 @@ import { removeContact } from "@sharadox/account-web-library/contact-remove";
 import { setAccountIdentifier } from "@sharadox/account-web-library/identifier-set";
 import { identifierAvailability } from "@sharadox/account-web-library/identifier-availability";
 import { checkIdentifier } from "@sharadox/account-web-library/identifier";
+import { identifierValueIndex } from "@sharadox/account-web-library/identifier-value-field";
 import { issuePunishment } from "@sharadox/account-web-library/punishment-issue";
 import { activeIssuedPunishments, listIssuedPunishments } from "@sharadox/account-web-library/punishment-list";
 import { liftPunishment } from "@sharadox/account-web-library/punishment-lift";
@@ -134,6 +137,8 @@ const SOLUTION = z.object({
   nonce: text(200),
 });
 const NOTHING = z.object({});
+/** A passkey's answer to the browser's ceremony (WebAuthn's JSON): its shape is checked by the account library. */
+const PASSKEY_RESPONSE = z.record(z.string(), z.unknown());
 /**
  * Which page of a list: after `cursor` (the previous answer's `nextCursor`; none: the first page), `limit` items (1 to
  * 100, 100 when left out). Every list answers a page and its `nextCursor` (null after the last page).
@@ -167,8 +172,13 @@ const communicationTarget = async (
     ? { accountId, identifier: input.identifier, type: input.type, applicationId: await serverApplicationId(server) }
     : { accountId, identifier: input.identifier, type: input.type, contactId: input.contactId };
 
-/** Types an operation's input from its schema. */
-const operation = <Input>(definition: AccountOperation<Input>): AccountOperation<Input> => definition;
+/**
+ * Types an operation's input from its schema.
+ *
+ * @example
+ * operation({ name: "account-read", path: "read", summary: "…", access: "any", input: NOTHING, run: async () => done() });
+ */
+export const operation = <Input>(definition: AccountOperation<Input>): AccountOperation<Input> => definition;
 
 /** Runs `deliver` after the answer, and answers without it. */
 const deliverLater = <Result extends { status: string } & Record<string, unknown>>(
@@ -187,7 +197,8 @@ async function accountOfIdentifier(server: AccountServer, value: string): Promis
     .selectFrom("identifier")
     .innerJoin("account_identifier", "account_identifier.identifier_id", "identifier.id")
     .select("account_identifier.account_id")
-    .where(sql<string>`lower(identifier.value)`, "=", check.key)
+    // Identifiers are encrypted on the server: found by their lowercase blind index.
+    .where("identifier.value_index", "=", await identifierValueIndex(server.keyring, check.key))
     .executeTakeFirst();
   return row?.account_id;
 }
@@ -284,16 +295,18 @@ export const ACCOUNT_OPERATIONS = [
     name: "authentication-start",
     path: "authentication/start",
     summary:
-      "Starts signing in (or creating an account) with an Identifier or an Email; never says whether an account exists.",
+      'Starts signing in (or creating an account) with an Identifier or an Email, or with a passkey (`{ type: "passkey" }`: no Identifier, the device\'s passkey names the account; the view carries `passkeyOptions` for the ceremony); never says whether an account exists.',
     access: "none",
     input: z.object({
       identification: z.discriminatedUnion("type", [
         z.object({ type: z.literal("identifier"), value: text(64) }),
         z.object({ type: z.literal("email"), address: text(320) }),
+        z.object({ type: z.literal("passkey") }),
       ]),
       solution: SOLUTION,
     }),
-    run: async ({ server, now }, input) => fromStatus(await startAuthentication(server, { ...input, now })),
+    run: async ({ server, clientAddress, now }, input) =>
+      fromStatus(await startAuthentication(server, { ...input, clientAddress, now })),
   }),
   operation({
     name: "action-authentication-start",
@@ -322,11 +335,30 @@ export const ACCOUNT_OPERATIONS = [
       ),
   }),
   operation({
+    name: "authentication-passkey-start",
+    path: "authentication-passkey/start",
+    summary:
+      "The options of one passkey method of the Authentication, for the browser's (or a program's) passkey ceremony; its answer then goes to authentication/prove as `response`.",
+    access: "none",
+    input: z.object({ ticket, reference: text(64), solution: SOLUTION }),
+    run: async ({ server, clientAddress, now }, input) =>
+      fromStatus(await startAuthenticationPasskey(server, { ...input, clientAddress, now })),
+  }),
+  operation({
     name: "authentication-prove",
     path: "authentication/prove",
-    summary: "Proves one of the Authentication's methods with its code.",
+    summary:
+      "Proves one of the Authentication's methods: an Email's or Authenticator Application's `code`, or a passkey's `response`.",
     access: "none",
-    input: z.object({ ticket, reference: text(64), code, solution: SOLUTION }),
+    input: z
+      .object({
+        ticket,
+        reference: text(64),
+        code: code.optional(),
+        response: PASSKEY_RESPONSE.optional(),
+        solution: SOLUTION,
+      })
+      .refine((proof) => (proof.code === undefined) !== (proof.response === undefined)),
     run: async ({ server, clientAddress, now }, input) =>
       fromStatus(await proveAuthenticationMethod(server, { ...input, clientAddress, now })),
   }),
@@ -377,7 +409,8 @@ export const ACCOUNT_OPERATIONS = [
     summary: "The account's Name, Identifier and creation date.",
     access: { action: "account", way: "read" },
     input: NOTHING,
-    run: async ({ server, accountId }) => done({ account: await readAccount(server.database, { accountId }) }),
+    run: async ({ server, accountId }) =>
+      done({ account: await readAccount(server.database, { keyring: server.keyring, accountId }) }),
   }),
   operation({
     name: "account-name-set",
@@ -387,7 +420,7 @@ export const ACCOUNT_OPERATIONS = [
     input: z.object({ name: text(200) }),
     changes: "account",
     run: async ({ server, accountId }, { name }) =>
-      fromFlag(await setAccountName(server.database, { accountId, name }), "changed"),
+      fromFlag(await setAccountName(server.database, { keyring: server.keyring, accountId, name }), "changed"),
   }),
   operation({
     name: "account-language-read",
@@ -418,6 +451,7 @@ export const ACCOUNT_OPERATIONS = [
     run: async ({ server, accountId, now }, { value }) =>
       done({
         availability: await identifierAvailability(server.database, {
+          keyring: server.keyring,
           value,
           accountId,
           now,
@@ -432,7 +466,10 @@ export const ACCOUNT_OPERATIONS = [
     input: z.object({ value: text(64) }),
     changes: "account",
     run: async ({ server, accountId, now }, { value }) =>
-      fromFlag(await setAccountIdentifier(server.database, { accountId, value, now }), "changed"),
+      fromFlag(
+        await setAccountIdentifier(server.database, { keyring: server.keyring, accountId, value, now }),
+        "changed",
+      ),
   }),
   operation({
     name: "avatar-set",
@@ -475,7 +512,7 @@ export const ACCOUNT_OPERATIONS = [
     input: NOTHING,
     run: async ({ server, accountId, now }) =>
       done({
-        export: await exportAccount(server.database, { accountId, now }),
+        export: await exportAccount(server.database, { keyring: server.keyring, accountId, now }),
       }),
   }),
   operation({
@@ -518,7 +555,10 @@ export const ACCOUNT_OPERATIONS = [
     access: { action: "authentication-method", way: "read" },
     input: PAGE.extend({ type: z.enum(["email", "authenticator-application"]).optional() }),
     run: async ({ server, accountId }, input) =>
-      pageAnswer("methods", await listAuthenticationMethods(server.database, { accountId, ...input })),
+      pageAnswer(
+        "methods",
+        await listAuthenticationMethods(server.database, { keyring: server.keyring, accountId, ...input }),
+      ),
   }),
   operation({
     name: "authentication-method-require",
@@ -627,6 +667,37 @@ export const ACCOUNT_OPERATIONS = [
     changes: "account",
     run: async ({ server, accountId }, { authenticationMethodId }) =>
       fromFlag(await removeAuthenticatorApplication(server.database, { accountId, authenticationMethodId }), "removed"),
+  }),
+
+  operation({
+    name: "passkey-list",
+    path: "passkey/list",
+    summary:
+      "The account's passkeys, newest first, each with whether it is Required and whether its device gives PRF (so it can open the account's encrypted data). Adding and deleting a passkey are /api/passkey/registration/start, /complete and /api/passkey/delete.",
+    access: { action: "authentication-method", way: "read" },
+    input: PAGE,
+    run: async ({ server, accountId }, page) =>
+      pageAnswer("passkeys", await listPasskeys(server.database, { accountId, ...page })),
+  }),
+
+  // End-to-end encryption: what the Encryption area shows (the keys themselves are /api/account/key/…).
+  operation({
+    name: "encryption-state-read",
+    path: "encryption-state/read",
+    summary:
+      "Whether the account's end-to-end encryption is set up: its keys' generation, when the recovery phrase was made, and each passkey with whether it opens the data. The keys themselves (sealed, never readable by Sharadox) are /api/account/key/read.",
+    access: { action: "account-key", way: "read" },
+    input: NOTHING,
+    run: async ({ server, accountId }) => {
+      const { recoveryPhraseMadeAt, passkeys, ...state } = await readEncryptionState(server.database, { accountId });
+      return done({
+        state: {
+          ...state,
+          recoveryPhraseMadeAt: recoveryPhraseMadeAt?.toISOString() ?? null,
+          passkeys: passkeys.map(isoDates),
+        },
+      });
+    },
   }),
 
   // Accesses.
@@ -784,6 +855,7 @@ export const ACCOUNT_OPERATIONS = [
       pageAnswer(
         "communications",
         await listCommunicationSettings(server.database, {
+          keyring: server.keyring,
           accountId,
           applicationId: await serverApplicationId(server),
           ...page,
@@ -842,6 +914,7 @@ export const ACCOUNT_OPERATIONS = [
     run: async ({ server, accountId, now }, input) =>
       fromFlag(
         await requestPunishmentReview(server.database, {
+          keyring: server.keyring,
           accountId,
           issuedPunishmentId: input.issuedPunishmentId,
           statement: input.statement,
@@ -977,7 +1050,11 @@ export const ACCOUNT_OPERATIONS = [
     access: { action: "application", way: "read" },
     input: APPLICATION_PAGE.extend({ roleIdentifier: identifier }),
     run: async ({ server, accountId }, input) => {
-      const members = await listRoleMembers(server.database, { actorAccountId: accountId, ...input });
+      const members = await listRoleMembers(server.database, {
+        keyring: server.keyring,
+        actorAccountId: accountId,
+        ...input,
+      });
       if (!members) return refused("owner");
       // Every account has the Index Role: its accounts are never listed.
       const index = await isIndexRoleIdentifier(server.database, input.applicationId, input.roleIdentifier);
@@ -1317,7 +1394,11 @@ export const ACCOUNT_OPERATIONS = [
     access: { action: "issued-punishment", way: "read" },
     input: APPLICATION_PAGE,
     run: async ({ server, accountId }, input) => {
-      const punishments = await listIssuedPunishments(server.database, { actorAccountId: accountId, ...input });
+      const punishments = await listIssuedPunishments(server.database, {
+        keyring: server.keyring,
+        actorAccountId: accountId,
+        ...input,
+      });
       return punishments ? pageAnswer("punishments", punishments) : refused("owner");
     },
   }),
@@ -1348,7 +1429,10 @@ export const ACCOUNT_OPERATIONS = [
     access: { action: "punishment-review", way: "read" },
     input: PAGE,
     run: async ({ server, accountId }, page) =>
-      pageAnswer("reviews", await listPunishmentReviews(server.database, { actorAccountId: accountId, ...page })),
+      pageAnswer(
+        "reviews",
+        await listPunishmentReviews(server.database, { keyring: server.keyring, actorAccountId: accountId, ...page }),
+      ),
   }),
   operation({
     name: "punishment-review-decide",

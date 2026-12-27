@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "vitest";
+import { identifierValueIndex } from "@sharadox/account-web-library/identifier-value-field";
 import { encodeBase32 } from "@sharadox/account-web-library/base-32";
 import { listAuthenticationMethods } from "@sharadox/account-web-library/authentication-method";
 import { verifyAuthenticatorApplication } from "@sharadox/account-web-library/authenticator-application-verify";
@@ -36,9 +37,12 @@ async function authenticatorsOf(identifier: string) {
     .selectFrom("identifier")
     .innerJoin("account_identifier", "account_identifier.identifier_id", "identifier.id")
     .select("account_identifier.account_id")
-    .where("identifier.value", "=", identifier)
+    .where("identifier.value_index", "=", await identifierValueIndex(testServer.server.keyring, identifier))
     .executeTakeFirstOrThrow();
-  const { items } = await listAuthenticationMethods(testServer.server.database, { accountId });
+  const { items } = await listAuthenticationMethods(testServer.server.database, {
+    keyring: testServer.server.keyring,
+    accountId,
+  });
   return { accountId, methods: items.filter(({ type }) => type === "authenticator-application") };
 }
 

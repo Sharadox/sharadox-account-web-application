@@ -49,7 +49,7 @@ const REVIEW_STATEMENT = "A test account's Punishment Review, for the owner to d
 
 /** The account whose Contact is the Email, or undefined. */
 async function accountOfEmail(server: AccountServer, email: string): Promise<string | undefined> {
-  const contact = await findEmailContact(server.database, email);
+  const contact = await findEmailContact(server.database, server.keyring, email);
   if (!contact) return undefined;
   const row = await server.database
     .selectFrom("account_contact")
@@ -90,6 +90,7 @@ export async function prepareTestAccountStates(
     const [punishment] = punishments;
     if (account.state === "punishment-review" && punishment!.reviewCount === 0)
       await requestPunishmentReview(server.database, {
+        keyring: server.keyring,
         accountId,
         issuedPunishmentId: punishment!.issuedPunishmentId,
         statement: REVIEW_STATEMENT,

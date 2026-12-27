@@ -3,6 +3,7 @@ import { createDatabase } from "@sharadox/database-web-library/database";
 import { ACCOUNT_SCHEMA } from "@sharadox/account-web-library/account-system-schema";
 import { checkAccountSystemMigrations } from "@sharadox/account-web-library/account-system-migration-check";
 import { migrateAccountSystem } from "@sharadox/account-web-library/account-system-migrate";
+import { readFieldKeyring } from "@sharadox/field-encryption-web-library/field-keyring";
 
 type Environment = Record<string, string | undefined>;
 
@@ -72,7 +73,8 @@ const openDatabase = (address: string) => {
 /**
  * The build's database step, run after the build succeeded and before the deployment serves anyone (Vercel's
  * buildCommand: a failure here fails the deployment). Production and development apply the account system's pending
- * migrations (`migrateAccountSystem`, behind its lock, on the direct address); a feature preview only says what it
+ * migrations (`migrateAccountSystem` with the field keys, `FIELD_ENCRYPTION_KEYS` and `FIELD_INDEX_KEY`, behind its
+ * lock, on the direct address); a feature preview only says what it
  * would apply and what the database has that it doesn't know; off Vercel, nothing. The running site never migrates.
  *
  * @example
@@ -84,12 +86,15 @@ export async function migrateDeployDatabase(
 ): Promise<void> {
   const mode = migrationModeOf(environment);
   if (mode === "skip") return log("not a Vercel build: no database to migrate");
+  // Migrating needs the field keys (0020-field-encryption encrypts the personal columns): without them the build fails
+  // before connecting, naming the missing variable, never a value. Only looking (a feature preview) needs none.
+  const keyring = mode === "migrate" ? readFieldKeyring(environment) : undefined;
   const address = directDatabaseAddress(environment);
   log(`database: ${databaseEndpoint(address)} (branch ${environment.VERCEL_GIT_COMMIT_REF}, ${mode})`);
   const { database, close } = connect(address);
   try {
     if (mode === "migrate") {
-      const applied = await migrateAccountSystem(database);
+      const applied = await migrateAccountSystem(database, { keyring: keyring! });
       if (applied.length === 0) log("no migration pending");
       for (const name of applied) log(`applied ${name}`);
       return;
