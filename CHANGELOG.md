@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/sharadox-account-web-application`, newest first.
 
+## 0.2.0
+
+Passkeys (Sign In With a Passkey, the Passkeys list), the Encryption area, the account's key routes for agents and the domain's products (Calendar, Credentials), the products as sub-Applications in the seed, and the personal columns encrypted on the server (account-web-library 0.35, field keys from FIELD_ENCRYPTION_KEYS and FIELD_INDEX_KEY).
+
 ## 0.1.4
 
 The sign-in page holds its size while the screen streams in (account-web-library's AuthenticationScreenFallback as the Suspense fallback): no layout shift.

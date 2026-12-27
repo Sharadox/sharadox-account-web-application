@@ -3,6 +3,101 @@ import { ACCOUNT_ACTIONS } from "@sharadox/account-web-library/account-applicati
 import { SITE } from "@sharadox/sharadox-web-library/content/site";
 import { ACCOUNT_OPERATIONS } from "@sharadox/sharadox-account-web-application/server/account-operation-list";
 import { ACCOUNT_QUOTAS } from "@sharadox/sharadox-account-web-application/server/account-quota";
+import { KEY_OPERATIONS } from "@sharadox/sharadox-account-web-application/server/key-operation-list";
+import { KEY_ROUTE_PATHS } from "@sharadox/account-web-library/key-route-answer";
+import type { Way } from "@sharadox/account-web-library/way/type";
+
+/** A key route the key operations don't describe: what it does, and the way it checks (null: none, or the Access alone). */
+interface KeyRoute {
+  summary: string;
+  way: { action: string; way: Way } | null;
+  /** Called without an Access (Sign In With a Passkey for programs). */
+  open?: true;
+}
+
+/** The key routes beyond the screens' own (`KEY_OPERATIONS`), by their path after `/api/`. */
+const OTHER_KEY_ROUTES: Record<string, KeyRoute> = {
+  "passkey/authentication/start": {
+    summary:
+      "Sign In With a Passkey, for programs: with a solved proof of work (`solution`), the ticket, the method's `reference` and the `options` of the passkey ceremony.",
+    way: null,
+    open: true,
+  },
+  "passkey/authentication/complete": {
+    summary:
+      "Sign In With a Passkey, for programs: the ceremony's `response` with the ticket, the reference and solutions; answers the new Access's token, or the next step when Required methods remain.",
+    way: null,
+    open: true,
+  },
+  "account/key/wrap/delete": {
+    summary: "Stops a passkey from opening the account's data (its wrap of the account key goes).",
+    way: { action: "account-key", way: "delete" },
+  },
+  "account/public-key/read": {
+    summary:
+      "An account's public keys by its `identifier` (to share a folder with it), or, without one, the caller's own; rate limited per caller.",
+    way: { action: "account-key", way: "read" },
+  },
+  "access/key/set": {
+    summary: "An artificial-intelligence Access's own public keys (an agent's), so folders can be shared with it.",
+    way: { action: "account-key", way: "write" },
+  },
+  "account/key/device-share/create": {
+    summary: "Keeps this device's share of the account key (encrypted on the server), for Keep This Device Unlocked.",
+    way: null,
+  },
+  "account/key/device-share/read": {
+    summary: "This device's share of the account key, kept by device-share/create.",
+    way: null,
+  },
+};
+
+/** Paths `answerAccountKey` serves (what the products call): they need only the Access, no Action. */
+const ACCESS_ONLY = new Set([
+  "account/key/read",
+  "account/key/passkey/authentication/start",
+  "account/key/passkey/authentication/verify",
+]);
+
+const KEY_RESULT = {
+  description:
+    'The result: `{ "status": "done", "result": … }`, or `{ "status": "refused", "reason": "…", "retryAfterSeconds"? }` with a matching status (400 input, 401 access, 403 not allowed or another origin, 404 no route, 405 method, 429 rate-limit with Retry-After, 422 anything else).',
+  content: { "application/json": { schema: { type: "object", required: ["status"] } } },
+};
+
+/** The key routes (account-web-library's `answerKeyRoute`), each at `/api/<path>`: a GET for reads, else a POST. */
+function keyRoutePaths(): Record<string, object> {
+  const paths: Record<string, object> = {};
+  for (const path of KEY_ROUTE_PATHS) {
+    const known = KEY_OPERATIONS.find((operation) => operation.path === path);
+    const other = OTHER_KEY_ROUTES[path];
+    // Every key operation does one way of one Action (a unit test of the list checks it).
+    const way = ACCESS_ONLY.has(path) ? null : known ? (known.access as KeyRoute["way"]) : other!.way;
+    const read = path.endsWith("/read");
+    paths[`/api/${path}`] = {
+      [read ? "get" : "post"]: {
+        operationId: path.replaceAll("/", "-"),
+        ...(way ? { "x-action": way.action, "x-way": way.way } : {}),
+        summary: known?.summary ?? other!.summary,
+        security: other?.open ? [] : [{ access: [] }],
+        ...(read
+          ? {}
+          : {
+              requestBody: {
+                required: true,
+                content: {
+                  "application/json": {
+                    schema: known ? z.toJSONSchema(known.input, { unrepresentable: "any" }) : { type: "object" },
+                  },
+                },
+              },
+            }),
+        responses: { "200": KEY_RESULT, default: KEY_RESULT },
+      },
+    };
+  }
+  return paths;
+}
 
 const RESULT = {
   description:
@@ -18,6 +113,7 @@ const DESCRIPTION = [
     .map(([kind, maximum]) => `${maximum} ${kind}`)
     .join(", ")}; row creation is rate limited per account and per address.`,
   "Sign In with Sharadox (OAuth 2.0 authorization code with PKCE S256): send the person to `/<en|pt>/authorization?client_id=<Application identifier>&redirect_uri=<registered return address>&code_challenge=<S256>&state=<yours>`; they come back with `code` (or `error=access_denied`), which `/api/oauth/token` exchanges for an Access.",
+  'Passkeys and the end-to-end keys are the key routes, at `/api/<path>` (not under /api/account/ alone): /api/passkey/registration/start and /complete, /api/passkey/delete, Sign In With a Passkey (/api/passkey/authentication/start, /complete), /api/account/key/… (read, create, wrap/add, wrap/delete, recovery/set, device-share, passkey/authentication) and /api/account/public-key/read, /api/access/key/set. Their answer is `{ "status": "done", "result": … }`. The keys are made and opened by the client; the server keeps them sealed and can never open them.',
   "Every list answers a page at a time: at most 100 items (`limit` from 1 to 100, 100 when left out) and `nextCursor`; send it back as `cursor` for the next page, until `nextCursor` is null. A cursor is opaque and belongs to its list (another list's is refused as `input`); each list keeps its order (newest first, or by identifier).",
   "Each operation is called at `/api/account/<object path>/<verb>` and does one way (create, read, write or delete) of one Action, given as `x-action` and `x-way`, so an Access can be limited to exactly the ways it needs.",
   "What an account may do comes from its Roles in the site's Application: each Role permits or prohibits ways of Actions, and a Prohibition beats any Permission (refused with `prohibition`). Punishments give Roles while issued: a Ban gives the `ban` Role, which prohibits everything but reading the account's Punishments (punishment/list), asking for a Punishment Review, downloading the account's data, reading and changing its Communication settings, signing out, deleting the account and reading what it may do (authorization/list). authorization/list answers every way at once, so a program can disable what it may not do, as the site's screens do.",
@@ -72,6 +168,7 @@ export function openApiDocument(url: string): object {
     required: true,
     content: { "application/x-www-form-urlencoded": { schema: { type: "object", properties } } },
   });
+  Object.assign(paths, keyRoutePaths());
   paths["/api/oauth/token"] = {
     post: {
       operationId: "oauth-token",

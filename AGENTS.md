@@ -19,11 +19,12 @@ from this site's session routes.
 
 - `src/app/`: the routes (App Router), thin files calling the libraries:
   - `[locale]/(account)/(settings)/`: Account Settings, `/<locale>` (Profile) and `/<locale>/<area>`
-    (`authentication-methods`, `access`, `communications`, `applications`, `punishments`, `data`), in one layout that
+    (`authentication-methods`, `encryption`, `access`, `communications`, `applications`, `punishments`, `data`), in one layout that
     sends a signed-out visitor to sign in and back to that page (`src/server/sign-in-address`);
   - `[locale]/(account)/authentication`, `authorization` (Sign In with Sharadox), `communication/disable`;
     `[locale]/rules`;
-  - `api/account/[...path]` (every account operation for agents), `api/account/export/download`, `api/oauth/token`,
+  - `api/account/[...path]` (every account operation for agents), the key routes `api/passkey/[...path]`,
+    `api/access/[...path]`, `api/account/key/[...path]`, `api/account/public-key/[...path]` (`src/server/key-route`), `api/account/export/download`, `api/oauth/token`,
     `api/oauth/introspection`, `api/communication/disable`, `api/maintenance` (the daily routine),
     `api/maintenance/branch/delete`, `api/test-data/reset`; `avatar/[file]`;
   - `openapi.json`, `llms.txt` (the site's own, about the business and how agents use an account), `.well-known/security.txt`,
@@ -31,8 +32,10 @@ from this site's session routes.
     page's `opengraph-image.tsx`.
 - `src/action/account/`: the screens' server actions.
 - `src/server/`: the site's server code, one thing per folder: `access-cookie` (cookie names and domain),
-  `account-server` (starts the account library's server from the environment), `account-operation-list` (every
-  operation, defined once), `account-data` and `screen-data` (cached reads, streamed per card), `maintenance`,
+  `account-server` (starts the account library's server from the environment, with the passkeys' relying party),
+  `account-operation-list` (every operation, defined once), `key-operation-list` (passkeys and the end-to-end keys,
+  for the screens; agents use the key routes), `key-route`, `product-application` (Calendar and Credentials as
+  sub-Applications), `account-data` and `screen-data` (cached reads, streamed per card), `maintenance`,
   `test-account`, `test-data-reset`, `main-site`, `openapi-document`, `agent-guide`, and the rest.
 - `src/component/`: the few site-only pieces (`account-slot`, `account-panel`, `application-section`,
   `communication-disable-form`, `not-found-page`, `page-heading`, `test-data-reset-section`).
@@ -90,8 +93,9 @@ Read the [workspace guide](https://github.com/Sharadox/sharadox-tool/blob/index/
   `__Secure-development-access-current`, and every token is checked against that environment's own database. Tests
   cover both.
 - **sharadox.com's bar** shows the account part, read in its visitors' browsers
-  from this site's `/api/session/…` routes with their cookies: only for the exact origins of the main site and this
-  site on the same branch (`src/server/company-origin`), a change only with one of them as its `Origin`, never
+  from this site's `/api/session/…` routes with their cookies: only for the exact origins of the main site, this
+  site and the products (calendar, credentials) on the same branch (`src/server/company-origin`; the key routes take
+  the same list), a change only with one of them as its `Origin`, never
   cached, simple requests only (no preflight: Vercel's protection refuses `OPTIONS`).
 - **Sign In returns:** `?return=` brings the person back to the page they signed in from (`src/server/return-address`:
   this site's paths, or `https` addresses of the main site and this site on the same branch; anything else, and the

@@ -1,4 +1,5 @@
 import { accessTypeOf } from "@sharadox/account-web-library/access-type";
+import { identifierValueIndex } from "@sharadox/account-web-library/identifier-value-field";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { createTestServer } from "@sharadox/account-web-library/test-server";
 import { ACCOUNT_APPLICATION } from "@sharadox/sharadox-web-library/content/account";
@@ -18,6 +19,8 @@ import { sealCommunicationDisable } from "@sharadox/account-web-library/communic
 import { codeChallenge } from "@sharadox/account-web-library/code-challenge";
 import { prepareAccountSystem } from "@sharadox/account-web-library/account-prepare";
 import { issuePunishment } from "@sharadox/account-web-library/punishment-issue";
+import { createTestPasskey } from "@sharadox/account-web-library/test-passkey";
+import { TEST_ACCOUNT_KEY, TEST_ACCOUNT_SETUP } from "@sharadox/account-web-library/test-account-key";
 
 const state = vi.hoisted(() => ({
   server: undefined as unknown,
@@ -53,7 +56,8 @@ vi.mock("@sharadox/sharadox-account-web-application/server/access-cookie", () =>
   forgetEveryAccessToken: async () => void (state.tokens = []),
 }));
 const actions = await import("@sharadox/sharadox-account-web-application/action/account");
-const { communicationData } = await import("@sharadox/sharadox-account-web-application/server/screen-data");
+const { communicationData, encryptionStateData, passkeyData } =
+  await import("@sharadox/sharadox-account-web-application/server/screen-data");
 
 let testServer: TestServer;
 const flush = async () => {
@@ -226,7 +230,7 @@ test("Profile, Authentication Methods and Access", async () => {
       .selectFrom("account_identifier")
       .innerJoin("identifier", "identifier.id", "account_identifier.identifier_id")
       .select("account_identifier.account_id")
-      .where("identifier.value", "=", "ana-silva")
+      .where("identifier.value_index", "=", await identifierValueIndex(testServer.server.keyring, "ana-silva"))
       .executeTakeFirstOrThrow()
   ).account_id;
   const method = await database
@@ -572,4 +576,107 @@ test("Communications, Application Accounts, Applications and Punishment Reviews"
   expect(await actions.markReadAction(en)).toEqual({ reason: "access" });
   expect(await actions.loadCommunicationsAction()).toEqual({ communications: [], unread: 0 });
   await actions.signOutAction(new FormData());
+});
+
+test("passkeys and the end-to-end keys from the screens, then Sign In With a Passkey", async () => {
+  state.tokens = [];
+  expect(await authenticate("pk@example.com", "pk")).toEqual({ status: "created" });
+  expect(await passkeyData()).toEqual({ items: [], nextCursor: null });
+  const passkey = createTestPasskey();
+  const started = await actions.startPasskeyRegistrationAction(en);
+  if (!("options" in started)) throw new Error("not started");
+  expect(
+    await actions.completePasskeyRegistrationAction(en, {
+      response: passkey.register(started.options.challenge, { prf: { enabled: true } }),
+      required: false,
+    }),
+  ).toBeNull();
+  const [listed] = (await passkeyData()).items;
+  expect(listed).toMatchObject({ prf: true, required: false, createdAt: expect.stringMatching(/Z$/) });
+  const { authenticationMethodId, passkeyId } = listed!;
+  expect(await actions.readPasskeyPageAction("not-a-cursor")).toEqual({ items: [], nextCursor: null });
+
+  // The Encryption area: set up, a passkey that opens the data, a new recovery phrase, then unlocked by the passkey.
+  expect(await encryptionStateData()).toMatchObject({ setUp: false, generation: null, passkeys: [{ passkeyId }] });
+  expect(await actions.readAccountKeyAction(en)).toEqual({ reason: "not-set-up" });
+  expect(await actions.createAccountKeyAction(en, TEST_ACCOUNT_SETUP)).toBeNull();
+  expect(await actions.createAccountKeyAction(en, TEST_ACCOUNT_SETUP)).toEqual({ reason: "exists" });
+  expect(
+    await actions.addAccountKeyPasskeyWrapAction(en, {
+      passkeyId,
+      salt: TEST_ACCOUNT_KEY.salt,
+      wrappedKey: TEST_ACCOUNT_KEY.wrappedKey,
+    }),
+  ).toBeNull();
+  expect(await actions.setAccountKeyRecoveryAction(en, TEST_ACCOUNT_KEY.recoveryWrappedKey)).toBeNull();
+  expect(await actions.readAccountKeyAction(en)).toMatchObject({ generation: 1, passkeyWraps: [{ passkeyId }] });
+  expect(await encryptionStateData()).toMatchObject({
+    setUp: true,
+    generation: 1,
+    recoveryPhraseMadeAt: expect.stringMatching(/Z$/),
+    passkeys: [{ passkeyId, opensData: true, createdAt: expect.stringMatching(/Z$/) }],
+  });
+  const unlock = await actions.startPasskeyUnlockAction(en, { passkeyId });
+  if (!("options" in unlock)) throw new Error("not started");
+  const answer = passkey.authenticate(unlock.options.challenge);
+  expect(await actions.verifyPasskeyUnlockAction(en, answer)).toEqual({ passkeyId });
+  expect(await actions.verifyPasskeyUnlockAction(en, answer)).toEqual({ reason: "passkey" });
+
+  // Sign In With a Passkey: no Identifier; the proof names the account (for the page's end-to-end encryption).
+  const accountId = (await encryptionStateData()).accountId;
+  await actions.signOutAction(new FormData());
+  const passkeyStart = await actions.startAuthenticationAction(en, {
+    identification: { type: "passkey" },
+    solution: await solve(),
+  });
+  if (passkeyStart.status !== "started") throw new Error("not started");
+  const proven = await actions.proveAction(en, {
+    ticket: passkeyStart.view.ticket,
+    reference: passkeyStart.view.methods[0]!.reference,
+    response: passkey.authenticate(passkeyStart.view.passkeyOptions!.challenge),
+    solution: await solve(),
+  });
+  expect(proven).toMatchObject({ status: "proven", accountId });
+  // A known account's passkey among its methods: its own options.
+  const byIdentifier = await actions.startAuthenticationAction(en, {
+    identification: { type: "identifier", value: "pk" },
+    solution: await solve(),
+  });
+  if (byIdentifier.status !== "started") throw new Error("not started");
+  const method = byIdentifier.view.methods.find(({ type }) => type === "passkey")!;
+  expect(
+    await actions.startPasskeyAction(en, {
+      ticket: byIdentifier.view.ticket,
+      reference: method.reference,
+      solution: await solve(),
+    }),
+  ).toMatchObject({ status: "started", options: { challenge: expect.any(String) } });
+  expect(await actions.startPasskeyAction(en, { ticket: "x", reference: "y", solution: await solve() })).toMatchObject({
+    status: "refused",
+  });
+  if (proven.status !== "proven") throw new Error("not proven");
+  expect(
+    await actions.completeAction(en, {
+      ticket: proven.view.ticket,
+      solution: await solve(),
+      deleteAfterThirtyDays: false,
+    }),
+  ).toEqual({ status: "signed-in" });
+
+  // Deleting a passkey asks for a recent Authentication (the sign-in just now is one).
+  expect(await actions.deletePasskeyAction(en, authenticationMethodId)).toBeNull();
+  expect(await passkeyData()).toEqual({ items: [], nextCursor: null });
+  expect(await actions.startPasskeyUnlockAction(en, {})).toEqual({ reason: "passkey" });
+  expect(await actions.startPasskeyRegistrationAction(en)).toHaveProperty("options");
+  // Signed out, nothing.
+  await actions.signOutAction(new FormData());
+  expect(await actions.readAccountKeyAction(en)).toEqual({ reason: "access" });
+  expect(await actions.startPasskeyRegistrationAction(en)).toEqual({ reason: "access" });
+  expect(await encryptionStateData()).toEqual({
+    accountId: "",
+    setUp: false,
+    generation: null,
+    recoveryPhraseMadeAt: null,
+    passkeys: [],
+  });
 });

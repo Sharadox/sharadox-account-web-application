@@ -17,11 +17,12 @@ with the Vercel Remote Cache, Sass modules, ESLint, Prettier, Vitest, Playwright
 
 ## Addresses
 
-- `/<locale>`: Account Settings' Profile; `/<locale>/<area>` its other areas (`authentication-methods`, `access`,
-  `communications`, `applications`, `punishments`, `data`); `/<locale>/authentication` (sign in or create an account);
+- `/<locale>`: Account Settings' Profile; `/<locale>/<area>` its other areas (`authentication-methods`, `encryption`,
+  `access`, `communications`, `applications`, `punishments`, `data`); `/<locale>/authentication` (sign in or create an account);
   `/<locale>/authorization` (Sign In with Sharadox); `/<locale>/communication/disable`; `/<locale>/rules`.
 - `/api/account/…`, `/api/oauth/…`, `/api/communication/disable`, `/api/maintenance`, `/api/test-data/reset`,
-  `/api/session/…`, `/avatar/<file>`, `/openapi.json`, `/llms.txt`.
+  `/api/session/…`, the key routes (`/api/passkey/…`, `/api/account/key/…`, `/api/account/public-key/read`,
+  `/api/access/key/set`), `/avatar/<file>`, `/openapi.json`, `/llms.txt`.
 
 Account Settings and the sign-in pages are `noindex`; the Rules and the rest are open to search engines and AI
 crawlers (`robots.ts`, `sitemap.ts`).
@@ -37,8 +38,38 @@ share a session: production's cookies are `__Secure-access` and `__Secure-access
 sharadox.com stays static and without a database: its bar reads the session in the browser from this site's routes
 `/api/session/read` (GET), `/api/session/account/switch`, `/api/session/sign-out`, `/api/session/communication/list`
 (GET), `/api/session/communication/read` and `/api/session/communication/delete` (`src/server/session`,
-account-web-library's `answerSession`), with the browser's cookies, only for exactly sharadox.com's and this site's
-origins on the same branch (`src/server/company-origin`), a change only with one of them as its `Origin`, never cached.
+account-web-library's `answerSession`), with the browser's cookies, only for exactly the company's origins on the same
+branch (`src/server/company-origin`: sharadox.com, this site and the products, Sharadox Calendar and Sharadox
+Credentials, through account-web-library's `productOrigins`; never another branch's, never a wildcard, so production
+never trusts a preview), a change only with one of them as its `Origin`, never cached. The same origins are the
+return addresses a sign-in may go back to.
+
+## Passkeys and end-to-end encryption
+
+- **Passkeys:** the server's relying party (`src/server/account-server`, `siteRelyingParty`) is the registrable domain,
+  `sharadox.com`, named Sharadox, with this site's origin and the products' on the same branch, so a passkey made here
+  works on calendar.sharadox.com and credentials.sharadox.com too (a local server: `localhost`, no products). The
+  sign-in page offers Sign In With a Passkey (`AuthenticationScreen`'s `startPasskey`; its fallback draws the button
+  too); Authentication lists the passkeys (`PasskeyPanel`: add, Required, delete; adding and deleting ask for a recent
+  Authentication).
+- **Encryption** (`/<locale>/encryption`): `EncryptionPanel` (set up the account's end-to-end keys with a recovery
+  phrase, unlock them on this device with a passkey or the phrase, a new phrase, which passkeys open the data) and
+  `StoredDataList` (every field the account system stores, and how: End-to-End Encrypted, Encrypted on Our Servers,
+  Not Encrypted, with why). The keys are made and opened in the browser, in memory only; the server keeps them sealed.
+- **Key operations** (`src/server/key-operation-list`): what those screens do, run by their server actions with the
+  same checks as every account operation. For agents and the products they are account-web-library's key routes
+  (`answerKeyRoute`, `src/server/key-route`, one catch-all per prefix: `src/app/api/passkey`, `access`,
+  `account/key`, `account/public-key`), described in `/openapi.json`: with a Bearer token from anywhere, with the
+  browser's cookies only from the company's origins on this branch. Passkeys and the encryption state are read fresh
+  on every request (the key routes change them without this site's cache tags).
+- **The products in the account system:** `src/server/product-application` declares Sharadox Calendar
+  (`sharadox-calendar-web-application`, Action `calendar`, Roles `calendar-index`, `calendar-ban`) and Sharadox
+  Credentials (`sharadox-credentials-web-application`, Action `credentials`, Roles `credentials-index`,
+  `credentials-ban`) as sub-Applications of this site's; the seed sets them up (`prepareAccountSystem`'s
+  `subApplications`), so every account has their Index Roles and a test data reset brings them back.
+- **Browser storage:** none added here. The account key stays in the page's memory; passkeys live in the person's
+  authenticator. "Keep This Device Unlocked" (an IndexedDB key on the product's own origin, with its share kept here
+  through `/api/account/key/device-share/…`) belongs to the products' unlock screen.
 
 ## The account
 

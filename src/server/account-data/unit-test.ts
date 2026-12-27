@@ -252,11 +252,17 @@ test("an account's data in the screens' shapes, each read tagged with the accoun
   expect(held[0]).toMatchObject({ applicationIdentifier: "ana-shop", punishmentIdentifier: "mute" });
   const issuedPunishmentId = muted.issued ? muted.punishments[0]!.issuedPunishmentId : "";
   const asked = await requestPunishmentReview(database, {
+    keyring: testServer.server.keyring,
     accountId: rui.accountId,
     issuedPunishmentId,
     statement: "Not spam.",
   });
-  await requestPunishmentReview(database, { accountId: rui.accountId, issuedPunishmentId, statement: "Really not." });
+  await requestPunishmentReview(database, {
+    keyring: testServer.server.keyring,
+    accountId: rui.accountId,
+    issuedPunishmentId,
+    statement: "Really not.",
+  });
   if (asked.requested)
     await decidePunishmentReview(testServer.server, {
       actorAccountId: ana.accountId,

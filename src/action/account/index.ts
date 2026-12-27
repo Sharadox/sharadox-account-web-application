@@ -12,6 +12,7 @@ import type {
   AuthenticationCompleteAnswer,
   AuthenticationCreateAnswer,
   AuthenticationIdentification,
+  AuthenticationPasskeyAnswer,
   AuthenticationProofAnswer,
   AuthenticationRefusal,
   AuthenticationStartAnswer,
@@ -24,6 +25,10 @@ import type { CommunicationSwitch, CommunicationView } from "@sharadox/account-w
 import type { RulePunishment } from "@sharadox/account-web-library/rule/type";
 import type { ScreenAnswer, ScreenRefusal } from "@sharadox/account-web-library/screen-action/type";
 import type { AccountOperationName } from "@sharadox/sharadox-account-web-application/server/account-operation-list";
+import type { KeyOperationName } from "@sharadox/sharadox-account-web-application/server/key-operation-list";
+import type { AccountKey } from "@sharadox/account-web-library/account-key-read/type";
+import type { ListedPasskey, PasskeyPanelProperties } from "@sharadox/account-web-library/passkey-panel/type";
+import type { EncryptionPanelProperties } from "@sharadox/account-web-library/encryption-panel/type";
 import type { OperationResult } from "@sharadox/sharadox-account-web-application/server/account-operation/type";
 import {
   runFromBrowser,
@@ -46,6 +51,7 @@ import {
   communicationSettingData,
   emailData,
   issuedPunishmentPageData,
+  passkeyData,
   punishmentReviewData,
   returnAddressPageData,
   roleData,
@@ -90,6 +96,15 @@ const refusedAuthentication = (result: Refused): AuthenticationRefusal => ({
   status: "refused",
   ...refusal(result),
 });
+/** The ceremony's options, in the shapes the passkey screens take. */
+type RegistrationOptions = Extract<
+  Awaited<ReturnType<PasskeyPanelProperties["startPasskeyRegistration"]>>,
+  { options: unknown }
+>["options"];
+type RequestOptions = Extract<
+  Awaited<ReturnType<EncryptionPanelProperties["startPasskeyUnlock"]>>,
+  { options: unknown }
+>["options"];
 const iso = (value: unknown) => new Date(value as Date).toISOString();
 
 /** The page the action was taken on (same site only), to come back to after proving it's you. */
@@ -103,7 +118,11 @@ async function currentPath(locale: string): Promise<string> {
 }
 
 /** Runs an operation; asked to prove it's you first, goes to do so (then back to this page). */
-async function run(locale: string, name: AccountOperationName, input: unknown = {}): Promise<OperationResult> {
+async function run(
+  locale: string,
+  name: AccountOperationName | KeyOperationName,
+  input: unknown = {},
+): Promise<OperationResult> {
   const result = await runFromBrowser(name, input, locale);
   if (result.status === "refused" && result.reason === "authentication") {
     const back = await currentPath(locale);
@@ -113,7 +132,11 @@ async function run(locale: string, name: AccountOperationName, input: unknown = 
 }
 
 /** Runs an operation and answers `ScreenAnswer`. */
-async function answer(locale: string, name: AccountOperationName, input: unknown = {}): Promise<ScreenAnswer> {
+async function answer(
+  locale: string,
+  name: AccountOperationName | KeyOperationName,
+  input: unknown = {},
+): Promise<ScreenAnswer> {
   const result = await run(locale, name, input);
   return result.status === "done" ? null : refusal(result);
 }
@@ -155,13 +178,31 @@ export async function requestCodeAction(
   return { status: "sent", view: screenView(result), expiresAt: iso(result.expiresAt), resendAt: iso(result.resendAt) };
 }
 
-/** Proves one of the Authentication's methods with its code. */
+/**
+ * Proves one of the Authentication's methods: an Email's or Authenticator Application's `code`, or a passkey's
+ * `response` (proven by a passkey, with its account's id, for the page's end-to-end encryption).
+ */
 export async function proveAction(
   locale: string,
-  proof: { ticket: string; reference: string; code: string; solution: Solution },
+  proof: { ticket: string; reference: string; code?: string; response?: unknown; solution: Solution },
 ): Promise<AuthenticationProofAnswer> {
   const result = await run(locale, "authentication-prove", proof);
-  return result.status === "done" ? { status: "proven", view: screenView(result) } : refusedAuthentication(result);
+  if (result.status !== "done") return refusedAuthentication(result);
+  const view = screenView(result);
+  return typeof result.accountId === "string"
+    ? { status: "proven", view, accountId: result.accountId }
+    : { status: "proven", view };
+}
+
+/** The options of one passkey method of the Authentication, for the browser's passkey ceremony. */
+export async function startPasskeyAction(
+  locale: string,
+  request: { ticket: string; reference: string; solution: Solution },
+): Promise<AuthenticationPasskeyAnswer> {
+  const result = await run(locale, "authentication-passkey-start", request);
+  return result.status === "done"
+    ? { status: "started", options: result.options as RequestOptions }
+    : refusedAuthentication(result);
 }
 
 /** Completes the Authentication: signed in (the Access kept in the cookie), or the account in use authenticated. */
@@ -284,6 +325,87 @@ export async function removeAuthenticatorApplicationAction(
   authenticationMethodId: string,
 ): Promise<ScreenAnswer> {
   return answer(locale, "authenticator-application-delete", { authenticationMethodId });
+}
+
+// Passkeys (`PasskeyPanel`).
+
+/** Starts adding a passkey: the ceremony's options (asks for a recent Authentication first). */
+export async function startPasskeyRegistrationAction(
+  locale: string,
+): Promise<{ options: RegistrationOptions } | ScreenRefusal> {
+  const result = await run(locale, "passkey-registration-start");
+  return result.status === "done" ? { options: result.options as RegistrationOptions } : refusal(result);
+}
+
+/** Adds the passkey the device made. */
+export async function completePasskeyRegistrationAction(
+  locale: string,
+  input: { response: unknown; required: boolean },
+): Promise<ScreenAnswer> {
+  return answer(locale, "passkey-registration-complete", input);
+}
+
+/** Deletes a passkey (asks for a recent Authentication first). */
+export async function deletePasskeyAction(locale: string, authenticationMethodId: string): Promise<ScreenAnswer> {
+  return answer(locale, "passkey-delete", { authenticationMethodId });
+}
+
+/** The next page of the account's passkeys. */
+export async function readPasskeyPageAction(cursor: string): Promise<Page<ListedPasskey>> {
+  return passkeyData(cursor);
+}
+
+// End-to-end encryption (`EncryptionPanel`): the server keeps the keys sealed; the browser opens them.
+
+/** The account's keys as the server keeps them (sealed), for the browser to open; refused `not-set-up` without. */
+export async function readAccountKeyAction(locale: string): Promise<AccountKey | ScreenRefusal> {
+  const result = await run(locale, "account-key-read");
+  if (result.status !== "done") return refusal(result);
+  return (result.key as AccountKey | null) ?? { reason: "not-set-up" };
+}
+
+/** Sets the account's end-to-end encryption up. */
+export async function createAccountKeyAction(
+  locale: string,
+  input: {
+    encryptionPublicKey: string;
+    signingPublicKey: string;
+    privateKeyCiphertext: string;
+    recoveryWrappedKey: string;
+  },
+): Promise<ScreenAnswer> {
+  return answer(locale, "account-key-create", input);
+}
+
+/** A new recovery phrase's wrap of the account key (the old phrase stops working). */
+export async function setAccountKeyRecoveryAction(locale: string, wrappedKey: string): Promise<ScreenAnswer> {
+  return answer(locale, "account-key-recovery-set", { wrappedKey });
+}
+
+/** Lets a passkey open the account's data. */
+export async function addAccountKeyPasskeyWrapAction(
+  locale: string,
+  input: { passkeyId: string; salt: string; wrappedKey: string },
+): Promise<ScreenAnswer> {
+  return answer(locale, "account-key-passkey-wrap-add", input);
+}
+
+/** Starts opening the account's data with a passkey (only `passkeyId`, when given, may answer). */
+export async function startPasskeyUnlockAction(
+  locale: string,
+  input: { passkeyId?: string },
+): Promise<{ options: RequestOptions } | ScreenRefusal> {
+  const result = await run(locale, "passkey-unlock-start", input);
+  return result.status === "done" ? { options: result.options as RequestOptions } : refusal(result);
+}
+
+/** Checks the passkey's answer: which passkey it was. */
+export async function verifyPasskeyUnlockAction(
+  locale: string,
+  response: unknown,
+): Promise<{ passkeyId: string } | ScreenRefusal> {
+  const result = await run(locale, "passkey-unlock-verify", { response });
+  return result.status === "done" ? { passkeyId: String(result.passkeyId) } : refusal(result);
 }
 
 // Access.

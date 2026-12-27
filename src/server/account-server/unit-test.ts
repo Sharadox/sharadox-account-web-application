@@ -6,6 +6,10 @@ import { sql, type Kysely } from "kysely";
 import { expect, test, vi } from "vitest";
 import { migrateAccountSystem } from "@sharadox/account-web-library/account-system-migrate";
 import { createMemoryDatabase } from "@sharadox/database-web-library/memory-database";
+import { identifierValueIndex } from "@sharadox/account-web-library/identifier-value-field";
+import { readTestIdentifiers } from "@sharadox/account-web-library/test-stored-value";
+import { TEST_FIELD_KEYRING } from "@sharadox/account-web-library/test-database";
+import { createFieldKey, readFieldKeyring } from "@sharadox/field-encryption-web-library/field-keyring";
 
 const created = vi.hoisted(() => ({
   connectionStrings: [] as string[],
@@ -42,6 +46,9 @@ const deployed = {
   FILE_STORAGE_AMAZON_S3_ROLE: "arn:aws:iam::123456789012:role/sharadox/storage/files",
   VERCEL_GIT_COMMIT_REF: "development",
   ACCOUNT_OWNER_EMAIL: "administration@sharadox.com",
+  // Made here: never a real key.
+  FIELD_ENCRYPTION_KEYS: JSON.stringify([{ identifier: "test-one", key: createFieldKey() }]),
+  FIELD_INDEX_KEY: createFieldKey(),
 };
 
 test("deployed, the server never migrates (the build does): on a database without its tables it doesn't start", async () => {
@@ -50,7 +57,7 @@ test("deployed, the server never migrates (the build does): on a database withou
     shared.database as Kysely<unknown>,
   );
   expect(rows).toEqual([{ found: null }]);
-  await migrateAccountSystem(shared.database as Kysely<unknown>);
+  await migrateAccountSystem(shared.database as Kysely<unknown>, { keyring: readFieldKeyring(deployed) });
 });
 
 test("deployed: Neon, the site's one sender through Amazon SES, S3 files under the branch, the Application and test accounts", async () => {
@@ -72,12 +79,46 @@ test("deployed: Neon, the site's one sender through Amazon SES, S3 files under t
     .where("identifier", "=", "sharadox-web-application")
     .executeTakeFirst();
   expect(application).toBeTruthy();
+  // The personal columns are encrypted with the environment's field keys (`keyring`): found by their blind index.
+  expect(server.keyring).toBeTruthy();
   const testAccount = await server.database
     .selectFrom("identifier")
-    .select("value")
-    .where("value", "=", "test-permanent-ban")
+    .select("id")
+    .where("value_index", "=", await identifierValueIndex(server.keyring, "test-permanent-ban"))
     .executeTakeFirst();
   expect(testAccount).toBeTruthy();
+  expect(await readTestIdentifiers(server.database, server.keyring)).toContain("test-permanent-ban");
+  // Passkeys belong to the registrable domain, so the account site's work on the products of its own branch.
+  expect(server.relyingParty).toEqual({
+    identifier: "sharadox.com",
+    name: "Sharadox",
+    origins: [
+      "https://development.account.sharadox.com",
+      "https://development.calendar.sharadox.com",
+      "https://development.credentials.sharadox.com",
+    ],
+  });
+  // The products are set up as sub-Applications with the seed, their Index Roles given to every account.
+  const productRoles = await server.database
+    .selectFrom("account_role")
+    .innerJoin("role", "role.id", "account_role.role_id")
+    .innerJoin("account_identifier", "account_identifier.account_id", "account_role.account_id")
+    .innerJoin("identifier", "identifier.id", "account_identifier.identifier_id")
+    .select("role.identifier")
+    .where("identifier.value_index", "=", await identifierValueIndex(server.keyring, "test-normal"))
+    .where("role.identifier", "in", ["calendar-index", "credentials-index"])
+    .orderBy("role.identifier")
+    .execute();
+  expect(productRoles.map(({ identifier }) => identifier)).toEqual(["calendar-index", "credentials-index"]);
+});
+
+test("production's relying party trusts production's products only", async () => {
+  const server = await startAccountServer({ ...deployed, VERCEL_GIT_COMMIT_REF: "index" });
+  expect(server.relyingParty).toEqual({
+    identifier: "sharadox.com",
+    name: "Sharadox",
+    origins: ["https://account.sharadox.com", "https://calendar.sharadox.com", "https://credentials.sharadox.com"],
+  });
 });
 
 test("the site's address per branch", () => {
@@ -90,6 +131,7 @@ test("what's missing is named, and the test database never runs on Vercel", asyn
   await expect(startAccountServer({ ...deployed, ACCOUNT_SECRET: "" })).rejects.toThrow("ACCOUNT_SECRET");
   await expect(startAccountServer({ ...deployed, ACCOUNT_SECRET: undefined })).rejects.toThrow("ACCOUNT_SECRET");
   await expect(startAccountServer({ ...deployed, ACCOUNT_SECRET: "short" })).rejects.toThrow("ACCOUNT_SECRET");
+  await expect(startAccountServer({ ...deployed, FIELD_INDEX_KEY: undefined })).rejects.toThrow("FIELD_INDEX_KEY");
   await expect(startAccountServer({ ...deployed, EMAIL_SENDER_ADDRESS: undefined })).rejects.toThrow(
     "EMAIL_SENDER_ADDRESS",
   );
@@ -109,6 +151,14 @@ test("for end-to-end tests: Postgres in memory, files in memory, and codes writt
   });
   expect(server.application.branch).toBe("development");
   expect(server.application.languages).toEqual(["pt"]);
+  // The test database's own field keys (never a deployment's).
+  expect(server.keyring).toBe(TEST_FIELD_KEYRING);
+  // The local server's own origin (the end-to-end tests' PORT, 3210 by default), with no products.
+  expect(server.relyingParty).toEqual({
+    identifier: "localhost",
+    name: "Sharadox",
+    origins: ["http://localhost:3210"],
+  });
   await server.emailChannel.send({ address: "ana@example.com", code: "123456", language: "en", expiresAt: new Date() });
   await server.emailChannel.communicate({
     address: "ana@example.com",

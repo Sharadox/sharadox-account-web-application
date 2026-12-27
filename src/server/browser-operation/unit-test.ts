@@ -181,5 +181,18 @@ test("a bot can't send a code or make a row from a page; it can read", async () 
     reason: "unavailable",
   });
   expect(await runFromBrowser("challenge-issue", {}, "en")).toMatchObject({ status: "done" });
+  // Adding a passkey makes a row too.
+  expect(await runFromBrowser("passkey-registration-complete", { response: {} }, "en")).toEqual({
+    status: "refused",
+    reason: "unavailable",
+  });
   bot.unwanted = false;
+});
+
+test("the key operations (passkeys, the end-to-end keys) run from the browser as the account in use", async () => {
+  state.tokens = [];
+  await signInFromBrowser("kai@example.com", "kai");
+  expect(await go("account-key-read", {}, "en")).toEqual({ status: "done", key: null });
+  state.tokens = [];
+  expect(await go("account-key-read", {}, "en")).toEqual({ status: "refused", reason: "access" });
 });
