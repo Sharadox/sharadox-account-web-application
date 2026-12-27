@@ -46,7 +46,7 @@
     "@sharadox/protection-web-library": "^0.2.2",
     "@sharadox/scroll-web-library": "^0.7.4",
     "@sharadox/sharadox-brand-web-library": "^0.7.0",
-    "@sharadox/sharadox-web-library": "0.65.0-product-declaration.309",
+    "@sharadox/sharadox-web-library": "0.65.0-development.311",
     "@sharadox/style-web-library": "^0.3.2",
     "@sharadox/web-library": "^0.12.1",
     "geist": "^1.9.2",
