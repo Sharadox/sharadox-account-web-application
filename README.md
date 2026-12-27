@@ -70,7 +70,12 @@ return addresses a sign-in may go back to.
   declarations themselves are sharadox-web-library's (`content/product-application`: `CALENDAR_APPLICATION`,
   `CREDENTIALS_APPLICATION`), shared with the products, so the two always match; Calendar's carries its
   `event-reminder` Communication (`src/server/product-communication`'s `EVENT_REMINDER`, declared from
-  sharadox-web-library's `content/event-reminder`).
+  sharadox-web-library's `content/event-reminder`). **Both are closed** on every branch (owner's decision,
+  2026-12-27; account-web-library 0.41.0's Closed Applications): only the owner and, off production, the test
+  accounts (each product's `previewAccounts`, from `TEST_ACCOUNTS`) hold the entry Roles `calendar-entry` and
+  `credentials-entry`; any other account gets `closed` (403) on every product route and from Create Access. The owner
+  lets someone in by giving them the entry Role (Roles). A test data reset empties the closed and entry tables, and the
+  seed puts them back. The migration (0022) is the library's, run by `pnpm database:migrate`.
 - **Communications from products:** `POST /api/communication/send` (account-web-library's `answerCommunicationSend`,
   in `/openapi.json` with the `applicationAccess` scheme): Sharadox Calendar, with its own Access from the token
   endpoint (`client_credentials`), sends its event reminder to an account (`{ accountId, communication, values }`)
@@ -105,7 +110,8 @@ and their server actions.
   confirm this came from a person", never the sending cap's `unavailable`), quotas per account (`src/server/account-quota`).
 - **Create Access:** a key may be made for the site's own Application or any of its sub-Applications (Sharadox
   Calendar, Sharadox Credentials: an artificial-intelligence or Application Access works only in the Application it
-  was made for), never another; the panel lists their Actions by Application, named by `src/server/application-word`
+  was made for), never another, and never a closed one for an account it doesn't let in (`findGrantableApplication`:
+  `closed`, 403); the panel lists their Actions by Application, named by `src/server/application-word`
   (`listGrantableActions`, cached minutes, as a product's deploy step can add Actions without this site's tags).
 - **Migrations:** a Vercel deploy step (`vercel.json` runs `pnpm database:migrate` after the build): `index` and
   `development` apply the account library's pending migrations; a feature preview only logs them. The database is
@@ -117,7 +123,9 @@ and their server actions.
   `administration+normal@`, `+temporary-ban@`, `+permanent-ban@` and `+punishment-review@sharadox.com`, with their
   Bans and Punishment Review, and the Authenticator Applications agents sign in with
   (`TEST_AUTHENTICATOR_SECRETS`: `Sharadox`, `test-normal`, `test-temporary-ban`, `test-permanent-ban`,
-  `test-punishment-review`; codes from account-web-library's `testAuthenticatorCode`).
+  `test-punishment-review`; codes from account-web-library's `testAuthenticatorCode`), and the products' known
+  Application secrets (`TEST_APPLICATION_SECRETS`, `src/server/test-application-secret`), set after the
+  sub-Applications so Sharadox Calendar's `client_credentials` survive every test data reset.
 - **Reset Test Data (development only):** `POST /api/test-data/reset` deletes every account and everything made since
   (files first) and puts the seed back. It refuses on production, on `index` and on any database but the development
   endpoint (`src/server/test-data-allowed`, `DEVELOPMENT_DATABASE_ENDPOINT`: a placeholder until the Neon project
@@ -145,6 +153,10 @@ Names only; values in the credentials snapshot. Set for production and preview u
   `FILE_STORAGE_AMAZON_S3_ROLE` (`/sharadox/storage/sharadox-account-web-application-storage` on production, `-preview`
   on preview); objects under `<branch>/account/…`
 - `TEST_AUTHENTICATOR_SECRETS` (preview only, sensitive)
+- `TEST_APPLICATION_SECRETS` (preview only, sensitive): a JSON list `[{ "identifier":
+"sharadox-calendar-web-application", "secret": "<32 characters or more>" }]`, each product's known
+  `client_credentials` secret, which the development seed stores (as its SHA-256) after every start and test data
+  reset; the product's own variable holds the same secret. Malformed, the seed stops without printing it.
 - `TURBOREPO_REMOTE_CACHE_SIGNATURE_KEY`
 
 GitHub secrets: `PRODUCTION_CRON_SECRET`, `DEVELOPMENT_CRON_SECRET`, `VERCEL_AUTOMATION_BYPASS_SECRET`,

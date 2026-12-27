@@ -68,7 +68,7 @@ const ACCESS_ONLY = new Set([
 
 const KEY_RESULT = {
   description:
-    'The result: `{ "status": "done", "result": … }`, or `{ "status": "refused", "reason": "…", "retryAfterSeconds"? }` with a matching status (400 input, 401 access, 403 not allowed or another origin, 404 no route, 405 method, 429 rate-limit with Retry-After, 422 anything else).',
+    'The result: `{ "status": "done", "result": … }`, or `{ "status": "refused", "reason": "…", "retryAfterSeconds"? }` with a matching status (400 input, 401 access, 403 not allowed, `closed` (a product not open yet, to an account it refuses) or another origin, 404 no route, 405 method, 429 rate-limit with Retry-After, 422 anything else).',
   content: { "application/json": { schema: { type: "object", required: ["status"] } } },
 };
 
@@ -108,7 +108,7 @@ function keyRoutePaths(): Record<string, object> {
 
 const RESULT = {
   description:
-    'The result: `{ "status": "done", … }`, or `{ "status": "refused", "reason": "…", "retryAfterSeconds"? }` with a matching status (400 input, 401 access, 403 authorization, prohibition, authentication or owner, 404 operation, 409 quota, 429 rate-limit with Retry-After, 422 anything else).',
+    'The result: `{ "status": "done", … }`, or `{ "status": "refused", "reason": "…", "retryAfterSeconds"? }` with a matching status (400 input, 401 access, 403 authorization, prohibition, authentication, owner or closed, 404 operation, 409 quota, 429 rate-limit with Retry-After, 422 anything else).',
   content: { "application/json": { schema: { type: "object", required: ["status"] } } },
 };
 
@@ -121,6 +121,7 @@ const DESCRIPTION = [
     .join(", ")}; row creation is rate limited per account and per address.`,
   "Sign In with Sharadox (OAuth 2.0 authorization code with PKCE S256): send the person to `/<en|pt>/authorization?client_id=<Application identifier>&redirect_uri=<registered return address>&code_challenge=<S256>&state=<yours>`; they come back with `code` (or `error=access_denied`), which `/api/oauth/token` exchanges for an Access.",
   'Passkeys and the end-to-end keys are the key routes, at `/api/<path>` (not under /api/account/ alone): /api/passkey/registration/start and /complete, /api/passkey/delete, Sign In With a Passkey (/api/passkey/authentication/start, /complete), /api/account/key/… (read, create, wrap/add, wrap/delete, recovery/set, device-share, passkey/authentication) and /api/account/public-key/read, /api/access/key/set, /api/access/self/read (your own Access id). A product\'s own Access (of Sharadox Calendar or Sharadox Credentials) may call /api/access/key/set, /api/access/self/read, /api/account/public-key/read and /api/account/key/read, never a route that changes the account\'s keys, wraps or passkeys. Their answer is `{ "status": "done", "result": … }`. The keys are made and opened by the client; the server keeps them sealed and can never open them.',
+  "Sharadox Calendar and Sharadox Credentials are not open yet: only their owner and the accounts given their entry Role (`calendar-entry`, `credentials-entry`) get in. Any other account is refused with `closed` (403) on every call of theirs, a key route included, and access/create refuses to make it a key for them (`closed`, 403).",
   "Every list answers a page at a time: at most 100 items (`limit` from 1 to 100, 100 when left out) and `nextCursor`; send it back as `cursor` for the next page, until `nextCursor` is null. A cursor is opaque and belongs to its list (another list's is refused as `input`); each list keeps its order (newest first, or by identifier).",
   "Each operation is called at `/api/account/<object path>/<verb>` and does one way (create, read, write or delete) of one Action, given as `x-action` and `x-way`, so an Access can be limited to exactly the ways it needs.",
   "What an account may do comes from its Roles in the site's Application: each Role permits or prohibits ways of Actions, and a Prohibition beats any Permission (refused with `prohibition`). Punishments give Roles while issued: a Ban gives the `ban` Role, which prohibits everything but reading the account's Punishments (punishment/list), asking for a Punishment Review, downloading the account's data, reading and changing its Communication settings, signing out, deleting the account and reading what it may do (authorization/list). authorization/list answers every way at once, so a program can disable what it may not do, as the site's screens do.",

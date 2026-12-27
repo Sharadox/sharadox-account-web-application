@@ -23,6 +23,7 @@ import { setUpSubApplication } from "@sharadox/account-web-library/sub-applicati
 import { createTestAccount } from "@sharadox/account-web-library/test-account";
 import { createTestApplication } from "@sharadox/account-web-library/test-application";
 import { CALENDAR_APPLICATION } from "@sharadox/sharadox-web-library/content/product-application";
+import { statusOf } from "@sharadox/sharadox-account-web-application/server/api-operation";
 
 let testServer: TestServer;
 const later: (() => Promise<void>)[] = [];
@@ -1230,8 +1231,9 @@ test("an operation's error other than a list's cursor is no refusal: it goes on 
 test("Create Access makes a key for a sub-Application of the site's, never for a foreign Application", async () => {
   const { database } = testServer.server;
   const site = testServer.server.application.identifier;
-  // Sharadox Calendar, a sub-Application of the site's own; and another owner's Application, no part of the site.
-  await setUpSubApplication(testServer.server, { ...CALENDAR_APPLICATION, parentIdentifier: site });
+  // Sharadox Calendar, a sub-Application of the site's own (open here: closed is the next test's); and another
+  // owner's Application, no part of the site.
+  await setUpSubApplication(testServer.server, { ...CALENDAR_APPLICATION, parentIdentifier: site, closed: false });
   const stranger = await createTestAccount(database, "stranger");
   await createTestApplication(database, stranger.accountId, "foreign-application");
   const { access } = await signUp("agent-owner@example.com", "agent-owner");
@@ -1277,4 +1279,42 @@ test("Create Access makes a key for a sub-Application of the site's, never for a
       now: clock,
     }),
   ).toEqual({ allowed: false, reason: "authorization" });
+});
+
+test("Create Access refuses a closed product with closed (403) for an account not let in: no key exists", async () => {
+  const { database } = testServer.server;
+  const site = testServer.server.application.identifier;
+  const previewAccount = { name: "Preview", identifier: "preview-closed", email: "preview-closed@example.com" };
+  await setUpSubApplication(testServer.server, {
+    ...CALENDAR_APPLICATION,
+    parentIdentifier: site,
+    previewAccounts: [{ ...previewAccount, roles: [] }],
+  });
+  expect(CALENDAR_APPLICATION.closed).toBe(true);
+  const ask = (access: Access) =>
+    call(
+      "access-create",
+      { type: "artificial-intelligence", applicationIdentifier: CALENDAR_APPLICATION.identifier },
+      access,
+    );
+  const accessesOf = async (accountId: string) =>
+    await database
+      .selectFrom("access")
+      .innerJoin("application", "application.id", "access.application_id")
+      .select("access.id")
+      .where("access.account_id", "=", accountId)
+      .where("application.identifier", "=", CALENDAR_APPLICATION.identifier)
+      .execute();
+  // An account made later (sign-up) is never let in by itself.
+  const { access } = await signUp("closed-later@example.com", "closed-later");
+  const refused = await ask(access);
+  expect(refused).toEqual({ status: "refused", reason: "closed" });
+  expect(statusOf(refused as Parameters<typeof statusOf>[0])).toBe(403);
+  expect(await accessesOf(access.accountId)).toEqual([]);
+  // The owner and a preview account (a test account) hold the entry Role: their keys are made.
+  for (const address of ["owner@example.com", previewAccount.email]) {
+    const letIn = await signIn(address);
+    expect(await ask(letIn)).toMatchObject({ status: "done", token: expect.any(String) });
+    expect(await accessesOf(letIn.accountId)).toHaveLength(1);
+  }
 });

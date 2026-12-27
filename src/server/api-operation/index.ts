@@ -25,6 +25,7 @@ const STATUS: Record<string, number> = {
   prohibition: 403,
   authentication: 403,
   owner: 403,
+  closed: 403,
   "rate-limit": 429,
   quota: 409,
 };
