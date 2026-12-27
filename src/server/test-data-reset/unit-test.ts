@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { identifierValueIndex } from "@sharadox/account-web-library/identifier-value-field";
+import type { AccountServer } from "@sharadox/account-web-library/account-server/type";
 import { createTestServer } from "@sharadox/account-web-library/test-server";
 import type { TestServer } from "@sharadox/account-web-library/test-server/type";
 import { setAvatar } from "@sharadox/account-web-library/avatar-set";
@@ -42,6 +44,17 @@ const deployed = {
   ACCOUNT_OWNER_EMAIL: "administration@sharadox.com",
 };
 
+/** The account of an Identifier, found by its blind index (Identifiers are encrypted on the server). */
+async function accountIdOf(server: AccountServer, identifier: string): Promise<string> {
+  const { account_id } = await server.database
+    .selectFrom("account_identifier")
+    .innerJoin("identifier", "identifier.id", "account_identifier.identifier_id")
+    .select("account_identifier.account_id")
+    .where("identifier.value_index", "=", await identifierValueIndex(server.keyring, identifier))
+    .executeTakeFirstOrThrow();
+  return account_id;
+}
+
 test("refused on production or another database: nothing is touched", async () => {
   await prepareAccountServer(shared.testServer.server, deployed);
   for (const environment of [
@@ -55,13 +68,12 @@ test("refused on production or another database: nothing is touched", async () =
 test("everything made since goes, and the seed is back: the owner and the test accounts, their Bans and Review", async () => {
   const { server } = shared.testServer;
   await prepareAccountServer(server, deployed);
-  const owner = await server.database
-    .selectFrom("account")
-    .select("id")
-    .where("name", "=", "Sharadox")
-    .executeTakeFirstOrThrow();
+  const owner = { id: await accountIdOf(server, "Sharadox") };
   await setAvatar(server, { accountId: owner.id, bytes: await createTestImage("png"), contentType: "image/png" });
-  await server.database.deleteFrom("account").where("name", "=", "Test Account").execute();
+  await server.database
+    .deleteFrom("account")
+    .where("id", "=", await accountIdOf(server, "test-normal"))
+    .execute();
   expect(await resetTestData(deployed)).toEqual({
     status: "done",
     accounts: ["Sharadox", "test-normal", "test-temporary-ban", "test-permanent-ban", "test-punishment-review"],
@@ -75,11 +87,7 @@ test("everything made since goes, and the seed is back: the owner and the test a
 test("a file whose object won't go: refused, the rows kept", async () => {
   const { server } = shared.testServer;
   await prepareAccountServer(server, deployed);
-  const owner = await server.database
-    .selectFrom("account")
-    .select("id")
-    .where("name", "=", "Sharadox")
-    .executeTakeFirstOrThrow();
+  const owner = { id: await accountIdOf(server, "Sharadox") };
   await setAvatar(server, { accountId: owner.id, bytes: await createTestImage("png"), contentType: "image/png" });
   server.fileStorage.remove = async () => {};
   expect(await resetTestData(deployed)).toEqual({ status: "refused", reason: "file-storage" });

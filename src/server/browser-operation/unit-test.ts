@@ -1,3 +1,4 @@
+import { explainRefusal } from "@sharadox/account-web-library/account-words";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { createTestServer } from "@sharadox/account-web-library/test-server";
 import { ACCOUNT_APPLICATION } from "@sharadox/sharadox-web-library/content/account";
@@ -170,16 +171,36 @@ test("signing out forgets that account's token; signing out of all forgets every
   expect(await go("account-read", {}, "en")).toEqual({ status: "refused", reason: "access" });
 });
 
-test("a bot can't send a code or make a row from a page; it can read", async () => {
+test("a bot can't send a code or make a row from a page, told only that no person was confirmed; it can read", async () => {
   bot.unwanted = true;
   expect(await runFromBrowser("authentication-code-request", {}, "en")).toEqual({
     status: "refused",
-    reason: "unavailable",
+    reason: "unconfirmed",
   });
   expect(await runFromBrowser("application-create", { key: "bot-shop" }, "en")).toEqual({
     status: "refused",
-    reason: "unavailable",
+    reason: "unconfirmed",
   });
   expect(await runFromBrowser("challenge-issue", {}, "en")).toMatchObject({ status: "done" });
+  // A person flagged by mistake is told to try again, not that sending is paused (that is the sending cap's).
+  expect(explainRefusal({ reason: "unconfirmed" }, "en")).toBe(
+    "We couldn't confirm this came from a person. Please try again.",
+  );
+  expect(explainRefusal({ reason: "unconfirmed" }, "pt")).toBe(
+    "Não conseguimos confirmar que isto veio de uma pessoa. Tente novamente.",
+  );
+  // Adding a passkey makes a row too.
+  expect(await runFromBrowser("passkey-registration-complete", { response: {} }, "en")).toEqual({
+    status: "refused",
+    reason: "unconfirmed",
+  });
   bot.unwanted = false;
+});
+
+test("the key operations (passkeys, the end-to-end keys) run from the browser as the account in use", async () => {
+  state.tokens = [];
+  await signInFromBrowser("kai@example.com", "kai");
+  expect(await go("account-key-read", {}, "en")).toEqual({ status: "done", key: null });
+  state.tokens = [];
+  expect(await go("account-key-read", {}, "en")).toEqual({ status: "refused", reason: "access" });
 });

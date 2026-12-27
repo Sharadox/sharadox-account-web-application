@@ -18,7 +18,7 @@ const owner = { name: "Sharadox", identifier: "Sharadox", email: "administration
 
 /** The account of an Email, or undefined. */
 async function accountOf(testServer: TestServer, email: string) {
-  const contact = await findEmailContact(testServer.server.database, email);
+  const contact = await findEmailContact(testServer.server.database, testServer.server.keyring, email);
   if (!contact) return undefined;
   const row = await testServer.server.database
     .selectFrom("account_contact")
@@ -71,7 +71,10 @@ test("on a development branch: each test account in its state, once however ofte
   expect(reviewed).toEqual([
     expect.objectContaining({ punishmentIdentifier: "ban", ruleIdentifier: "harassment", reviewCount: 1 }),
   ]);
-  const { items: reviews } = await listPunishmentReviews(server.database, { actorAccountId: prepared.ownerAccountId });
+  const { items: reviews } = await listPunishmentReviews(server.database, {
+    keyring: server.keyring,
+    actorAccountId: prepared.ownerAccountId,
+  });
   expect(reviews).toEqual([expect.objectContaining({ ruleIdentifier: "harassment", decision: null })]);
   // Test accounts are never told: no Email, no bell entry, every run.
   expect(testServer.communications).toEqual([]);

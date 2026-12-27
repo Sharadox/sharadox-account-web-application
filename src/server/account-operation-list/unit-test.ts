@@ -15,6 +15,14 @@ import { ACCOUNT_APPLICATION } from "@sharadox/sharadox-web-library/content/acco
 import { prepareAccountSystem } from "@sharadox/account-web-library/account-prepare";
 import { runAccountOperation } from "@sharadox/sharadox-account-web-application/server/account-operation";
 import { ACCOUNT_OPERATIONS } from "@sharadox/sharadox-account-web-application/server/account-operation-list";
+import { registerTestPasskey } from "@sharadox/account-web-library/test-passkey";
+import { createAccountKey } from "@sharadox/account-web-library/account-key-create";
+import { TEST_ACCOUNT_SETUP } from "@sharadox/account-web-library/test-account-key";
+import { may } from "@sharadox/account-web-library/authorization-check";
+import { setUpSubApplication } from "@sharadox/account-web-library/sub-application-set-up";
+import { createTestAccount } from "@sharadox/account-web-library/test-account";
+import { createTestApplication } from "@sharadox/account-web-library/test-application";
+import { CALENDAR_APPLICATION } from "@sharadox/sharadox-web-library/content/product-application";
 
 let testServer: TestServer;
 const later: (() => Promise<void>)[] = [];
@@ -101,6 +109,91 @@ async function signUp(address: string, identifier: string): Promise<{ access: Ac
   const token = created.token as string;
   return { access: await read(token), token };
 }
+
+test("Sign In With a Passkey: no Identifier, the device's passkey names the account, then signed in", async () => {
+  const { access } = await signUp("pia@example.com", "pia");
+  const { passkey, authenticationMethodId } = await registerTestPasskey(testServer.server, access.accountId);
+  const started = await call("authentication-start", {
+    identification: { type: "passkey" },
+    solution: await solution(),
+  });
+  expect(started).toMatchObject({ status: "done", outcome: "started" });
+  const view = started.view as View & { passkeyOptions: { challenge: string } };
+  const proven = await call("authentication-prove", {
+    ticket: view.ticket,
+    reference: view.methods[0]!.reference,
+    response: passkey.authenticate(view.passkeyOptions.challenge),
+    solution: await solution(),
+  });
+  expect(proven).toMatchObject({ status: "done", outcome: "proven", accountId: access.accountId });
+  const next = proven.view as View;
+  expect(await call("authentication-complete", { ticket: next.ticket, solution: await solution() })).toMatchObject({
+    status: "done",
+    outcome: "signed-in",
+    accountId: access.accountId,
+  });
+  // Neither a code nor a passkey's answer: nothing to prove with.
+  expect(
+    await call("authentication-prove", {
+      ticket: view.ticket,
+      reference: view.methods[0]!.reference,
+      solution: await solution(),
+    }),
+  ).toEqual({ status: "refused", reason: "input" });
+
+  // An identified account's passkey (Required, so it is asked for with the Email): its own options, for it alone.
+  expect(await call("authentication-method-require", { authenticationMethodId, required: true }, access)).toMatchObject(
+    {
+      status: "done",
+    },
+  );
+  const byIdentifier = await call("authentication-start", {
+    identification: { type: "identifier", value: "pia" },
+    solution: await solution(),
+  });
+  const methods = (byIdentifier.view as View).methods;
+  const method = methods.find(({ type }) => type === "passkey")!;
+  expect(method).toBeTruthy();
+  const options = await call("authentication-passkey-start", {
+    ticket: (byIdentifier.view as View).ticket,
+    reference: method.reference,
+    solution: await solution(),
+  });
+  expect(options).toMatchObject({ status: "done", outcome: "started", options: { challenge: expect.any(String) } });
+  expect(
+    await call("authentication-passkey-start", {
+      ticket: (byIdentifier.view as View).ticket,
+      reference: "not-one-of-its-methods",
+      solution: await solution(),
+    }),
+  ).toEqual({ status: "refused", reason: "method" });
+
+  // The passkeys among the Authentication Methods, and the Encryption area's state.
+  expect(await call("passkey-list", {}, access)).toEqual({
+    status: "done",
+    passkeys: [
+      expect.objectContaining({ authenticationMethodId, prf: true, required: true, createdAt: expect.any(String) }),
+    ],
+    nextCursor: null,
+  });
+  expect(await call("encryption-state-read", {}, access)).toEqual({
+    status: "done",
+    state: {
+      accountId: access.accountId,
+      setUp: false,
+      generation: null,
+      recoveryPhraseMadeAt: null,
+      passkeys: [
+        expect.objectContaining({ authenticationMethodId, prf: true, opensData: false, createdAt: expect.any(String) }),
+      ],
+    },
+  });
+  await createAccountKey(testServer.server.database, { accountId: access.accountId, ...TEST_ACCOUNT_SETUP });
+  expect(await call("encryption-state-read", {}, access)).toMatchObject({
+    state: { setUp: true, generation: 1, recoveryPhraseMadeAt: expect.any(String) },
+  });
+  expect(await call("passkey-list", {}, null)).toEqual({ status: "refused", reason: "access" });
+});
 
 test("Create Account keeps the language of the page it was made on", async () => {
   language = "pt";
@@ -902,7 +995,21 @@ const OPERATION_ACTIONS: Record<string, string> = {
   "punishment-lift": "issued-punishment:delete",
   "punishment-review-list": "punishment-review:read",
   "punishment-review-decide": "punishment-review-decision:create",
+  "passkey-list": "authentication-method:read",
+  "encryption-state-read": "account-key:read",
 };
+
+/**
+ * The ways the library's key routes serve for agents (`/api/passkey/…`, `/api/account/key/…`: account-web-library's
+ * `answerKeyRoute`), which the screens run as the key operations (src/server/key-operation-list).
+ */
+const KEY_ROUTE_WAYS = [
+  "account-key:create",
+  "account-key:write",
+  "account-key:delete",
+  "passkey:create",
+  "passkey:delete",
+];
 
 test("every operation with an Action does it in one way, and every way of every Action has an operation", () => {
   const ways = ACCOUNT_ACTIONS.flatMap(({ identifier, ways: given }) =>
@@ -922,7 +1029,7 @@ test("every operation with an Action does it in one way, and every way of every 
     expect(ways).toContain(done);
     used.add(done);
   }
-  expect(ways.filter((way) => !used.has(way))).toEqual([]);
+  expect(ways.filter((way) => !used.has(way) && !KEY_ROUTE_WAYS.includes(way))).toEqual([]);
 });
 
 const VERBS = new Set([
@@ -1118,4 +1225,56 @@ test("an operation's error other than a list's cursor is no refusal: it goes on 
       },
     ),
   ).rejects.toThrow("broken");
+});
+
+test("Create Access makes a key for a sub-Application of the site's, never for a foreign Application", async () => {
+  const { database } = testServer.server;
+  const site = testServer.server.application.identifier;
+  // Sharadox Calendar, a sub-Application of the site's own; and another owner's Application, no part of the site.
+  await setUpSubApplication(testServer.server, { ...CALENDAR_APPLICATION, parentIdentifier: site });
+  const stranger = await createTestAccount(database, "stranger");
+  await createTestApplication(database, stranger.accountId, "foreign-application");
+  const { access } = await signUp("agent-owner@example.com", "agent-owner");
+  expect(
+    await call(
+      "access-create",
+      { type: "artificial-intelligence", applicationIdentifier: "foreign-application" },
+      access,
+    ),
+  ).toEqual({ status: "refused", reason: "application" });
+  const agent = await call(
+    "access-create",
+    {
+      type: "artificial-intelligence",
+      applicationIdentifier: CALENDAR_APPLICATION.identifier,
+      authorizations: [{ actionIdentifier: "calendar", way: "read" }],
+    },
+    access,
+  );
+  expect(agent).toMatchObject({ status: "done", token: expect.any(String) });
+  const agentAccess = (await readAccess(database, {
+    token: agent.token as string,
+    applicationIdentifier: CALENDAR_APPLICATION.identifier,
+    now: clock,
+  }))!;
+  expect(agentAccess.type).toBe("artificial-intelligence");
+  expect(
+    await may(database, {
+      access: agentAccess,
+      applicationIdentifier: CALENDAR_APPLICATION.identifier,
+      actionIdentifier: "calendar",
+      way: "read",
+      now: clock,
+    }),
+  ).toEqual({ allowed: true });
+  // Its specific Authorizations hold: reading only.
+  expect(
+    await may(database, {
+      access: agentAccess,
+      applicationIdentifier: CALENDAR_APPLICATION.identifier,
+      actionIdentifier: "calendar",
+      way: "write",
+      now: clock,
+    }),
+  ).toEqual({ allowed: false, reason: "authorization" });
 });

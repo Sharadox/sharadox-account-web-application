@@ -4,6 +4,7 @@ import type { ListedAccessView } from "@sharadox/account-web-library/access-pane
 import type { ActionReference } from "@sharadox/account-web-library/access-create-panel/type";
 import { readAccount } from "@sharadox/account-web-library/account-read";
 import { listActions } from "@sharadox/account-web-library/action";
+import { listGrantableActions } from "@sharadox/account-web-library/grantable-application";
 import { listOwnedApplications } from "@sharadox/account-web-library/application";
 import { listApplicationAddresses } from "@sharadox/account-web-library/application-address";
 import type {
@@ -15,10 +16,13 @@ import type {
 import { ownedApplication } from "@sharadox/account-web-library/application-ownership";
 import type { AccountServer } from "@sharadox/account-web-library/account-server/type";
 import { listAuthenticationMethods } from "@sharadox/account-web-library/authentication-method";
+import { readEncryptionState } from "@sharadox/account-web-library/encryption-state-read";
+import type { EncryptionScreenState } from "@sharadox/account-web-library/encryption-panel/type";
+import { listPasskeys } from "@sharadox/account-web-library/passkey-list";
+import type { ListedPasskey } from "@sharadox/account-web-library/passkey-panel/type";
 import type { ListedAuthenticatorApplication } from "@sharadox/account-web-library/authenticator-application-list/type";
 import { listAccountRoles, listApplicationRoles, listRoleMembers } from "@sharadox/account-web-library/role";
 import type { AccountRole } from "@sharadox/account-web-library/role/type";
-import { readEveryPage } from "@sharadox/account-web-library/page";
 import { isIndexRoleIdentifier } from "@sharadox/sharadox-account-web-application/server/index-role-check";
 import type { Page } from "@sharadox/account-web-library/page/type";
 import { listPunishments } from "@sharadox/account-web-library/punishment";
@@ -78,7 +82,7 @@ export async function cachedProfile(accountId: string) {
   keep(accountId);
   const server = await accountServer();
   const [account, avatar] = await Promise.all([
-    readAccount(server.database, { accountId }),
+    readAccount(server.database, { keyring: server.keyring, accountId }),
     readAvatar(server, { accountId }),
   ]);
   if (!account) return null;
@@ -118,7 +122,9 @@ export async function cachedPunishments(accountId: string): Promise<AccountPunis
 export async function cachedEmails(accountId: string, cursor: string | null = null): Promise<Page<ListedEmail>> {
   "use cache";
   keep(accountId);
-  const methods = await listAuthenticationMethods((await accountServer()).database, {
+  const { database, keyring } = await accountServer();
+  const methods = await listAuthenticationMethods(database, {
+    keyring,
     accountId,
     type: "email",
     cursor,
@@ -140,7 +146,9 @@ export async function cachedAuthenticatorApplications(
 ): Promise<Page<ListedAuthenticatorApplication>> {
   "use cache";
   keep(accountId);
-  const methods = await listAuthenticationMethods((await accountServer()).database, {
+  const { database, keyring } = await accountServer();
+  const methods = await listAuthenticationMethods(database, {
+    keyring,
     accountId,
     type: "authenticator-application",
     cursor,
@@ -150,6 +158,34 @@ export async function cachedAuthenticatorApplications(
     required: method.required,
     createdAt: method.createdAt.toISOString(),
   }));
+}
+
+/**
+ * A page of the account's passkeys, newest first. Read each time, never cached: the account's key routes (its
+ * products, agents) add and delete passkeys without this site's cache tags.
+ */
+export async function readPasskeyPage(accountId: string, cursor: string | null = null): Promise<Page<ListedPasskey>> {
+  const passkeys = await listPasskeys((await accountServer()).database, { accountId, cursor });
+  return mapPage(passkeys, ({ authenticationMethodId, passkeyId, required, prf, createdAt }) => ({
+    authenticationMethodId,
+    passkeyId,
+    required,
+    prf,
+    createdAt: createdAt.toISOString(),
+  }));
+}
+
+/**
+ * The account's end-to-end encryption, for the Encryption area (dates as ISO strings). Read each time, never cached:
+ * the domain's products set the keys up through the key routes, without this site's cache tags.
+ */
+export async function readEncryptionScreenState(accountId: string): Promise<EncryptionScreenState> {
+  const state = await readEncryptionState((await accountServer()).database, { accountId });
+  return {
+    ...state,
+    recoveryPhraseMadeAt: state.recoveryPhraseMadeAt?.toISOString() ?? null,
+    passkeys: state.passkeys.map((passkey) => ({ ...passkey, createdAt: passkey.createdAt.toISOString() })),
+  };
 }
 
 /** A page of the account's Accesses, newest first, the one in use marked. */
@@ -168,11 +204,15 @@ export async function cachedAccesses(
   }));
 }
 
-/** The ways of Actions an Access can be limited to: the account system's own (the site's Application). */
+/**
+ * The ways of Actions an Access can be limited to: the account system's own (the site's Application), then each of its
+ * sub-Applications' (the products, Sharadox Calendar and Credentials), whose keys must be made for the product itself.
+ * Kept minutes, not days: a product's deploy step (`setUpSubApplication`) can add an Action without this site's tags.
+ */
 export async function cachedGrantableActions(): Promise<ActionReference[]> {
   "use cache";
   cacheTag(EVERY_ACCOUNT_TAG);
-  cacheLife("days");
+  cacheLife("minutes");
   const server = await accountServer();
   const application = await server.database
     .selectFrom("application")
@@ -180,17 +220,7 @@ export async function cachedGrantableActions(): Promise<ActionReference[]> {
     .where(identifierIs("identifier", server.application.identifier))
     .executeTakeFirst();
   if (!application) return [];
-  // The site's own Actions: as many as the account system has, so all of them (a page at a time).
-  const actions = await readEveryPage((page) =>
-    listActions(server.database, { applicationId: application.id, ...page }),
-  );
-  return actions.flatMap(({ identifier, ways }) =>
-    ways.map(({ way }) => ({
-      applicationIdentifier: server.application.identifier,
-      actionIdentifier: identifier,
-      way,
-    })),
-  );
+  return listGrantableActions(server.database, { applicationId: application.id });
 }
 
 /** A page of the account's Communications in the site's Application (its bell), newest first. */
@@ -236,6 +266,7 @@ export async function cachedCommunicationSettings(
   keep(accountId);
   const server = await accountServer();
   return listCommunicationSettings(server.database, {
+    keyring: server.keyring,
     accountId,
     applicationId: await serverApplicationId(server),
     cursor,
@@ -280,8 +311,14 @@ export async function cachedRoleMembers(
 ): Promise<Page<RoleMemberView>> {
   "use cache";
   keep(accountId);
-  const { database } = await accountServer();
-  const members = await listRoleMembers(database, { actorAccountId: accountId, applicationId, roleIdentifier, cursor });
+  const { database, keyring } = await accountServer();
+  const members = await listRoleMembers(database, {
+    keyring,
+    actorAccountId: accountId,
+    applicationId,
+    roleIdentifier,
+    cursor,
+  });
   // Every account has the Index Role: its accounts are never listed.
   return members && !(await isIndexRoleIdentifier(database, applicationId, roleIdentifier)) ? members : NO_PAGE;
 }
@@ -364,7 +401,9 @@ export async function cachedIssuedPunishments(
 ): Promise<Page<ApplicationIssuedPunishmentView>> {
   "use cache";
   keep(accountId);
-  const issued = await listIssuedPunishments((await accountServer()).database, {
+  const { database, keyring } = await accountServer();
+  const issued = await listIssuedPunishments(database, {
+    keyring,
     actorAccountId: accountId,
     applicationId,
     cursor,
@@ -431,7 +470,8 @@ export async function cachedPunishmentReviews(
 ): Promise<Page<PunishmentReviewView>> {
   "use cache";
   keep(accountId);
-  const reviews = await listPunishmentReviews((await accountServer()).database, { actorAccountId: accountId, cursor });
+  const { database, keyring } = await accountServer();
+  const reviews = await listPunishmentReviews(database, { keyring, actorAccountId: accountId, cursor });
   return mapPage(reviews, (review) => ({
     ...review,
     createdAt: review.createdAt.toISOString(),

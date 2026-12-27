@@ -1,3 +1,4 @@
+import { decryptIdentifierValue } from "@sharadox/account-web-library/identifier-value-field";
 import { revalidateTag } from "next/cache";
 import { resetAccountSystem } from "@sharadox/account-web-library/account-system-reset";
 import { forgetEveryAccessToken } from "@sharadox/sharadox-account-web-application/server/access-cookie";
@@ -34,10 +35,16 @@ export async function resetTestData(environment: Environment = process.env): Pro
   const accounts = await server.database
     .selectFrom("account_identifier")
     .innerJoin("identifier", "identifier.id", "account_identifier.identifier_id")
-    .select("identifier.value")
+    .select("identifier.value_ciphertext")
     .orderBy("account_identifier.created_at")
     .execute();
-  return { status: "done", accounts: accounts.map(({ value }) => value) };
+  // Identifiers are encrypted on the server: each is opened with the server's field keys.
+  return {
+    status: "done",
+    accounts: await Promise.all(
+      accounts.map(({ value_ciphertext }) => decryptIdentifierValue(server.keyring, value_ciphertext)),
+    ),
+  };
 }
 
 /**

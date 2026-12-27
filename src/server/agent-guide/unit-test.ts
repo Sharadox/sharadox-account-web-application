@@ -23,6 +23,9 @@ test("tells agents where the API is, how to authenticate, and the limits", () =>
     "`application`",
     "access/create requires `type`",
     "access/type/set",
+    "POST /api/communication/send",
+    "client_credentials",
+    "event-reminder",
   ])
     expect(ACCOUNT_AGENT_GUIDE).toContain(part);
 });

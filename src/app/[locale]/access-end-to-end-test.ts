@@ -13,6 +13,8 @@ test("at 320 px an Access card's actions share one row, and its open type list i
   const identifier = `access-${unique()}`;
   await signUp(page, `${identifier}@example.com`, identifier);
   await page.goto("/en/access");
+  // The cookie panel sits over the lower options until answered (the card grew with its Access ID).
+  await page.getByRole("button", { name: "Got It", exact: true }).click();
   const card = page.locator("#accesses article").first();
   const [edit, remove] = [
     (await card.getByRole("button", { name: "Edit" }).boundingBox())!,

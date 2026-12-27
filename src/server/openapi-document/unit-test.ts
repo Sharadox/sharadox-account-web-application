@@ -122,3 +122,41 @@ test("access/create requires its type, any of the three; access/type/set switche
   expect(set.required).toEqual(expect.arrayContaining(["accessId", "type"]));
   expect(summaries["/api/account/access/type/set"]!.post.summary).toContain("sign-in");
 });
+
+test("the key routes too: passkeys, Sign In With a Passkey and the end-to-end keys, at /api/<path>", async () => {
+  const { KEY_ROUTE_PATHS } = await import("@sharadox/account-web-library/key-route-answer");
+  const paths = document.paths as unknown as Record<
+    string,
+    Record<string, { operationId: string; summary: string; "x-action"?: string; "x-way"?: string; security: unknown[] }>
+  >;
+  for (const path of KEY_ROUTE_PATHS) {
+    const route = paths[`/api/${path}`];
+    expect(route, path).toBeTruthy();
+    const operation = (route!.post ?? route!.get)!;
+    expect(operation.summary.length, path).toBeGreaterThan(10);
+    expect(operation.operationId, path).toBe(path.replaceAll("/", "-"));
+  }
+  // Reads are GETs; the passkey sign-in for programs needs no Access; the rest name their Action and way.
+  // The keys' own routes (what the products call) need only the Access.
+  expect(paths["/api/account/key/read"]!.get).toMatchObject({ security: [{ access: [] }] });
+  expect(paths["/api/account/key/read"]!.get!["x-action"]).toBeUndefined();
+  expect(paths["/api/account/key/create"]!.post).toMatchObject({ "x-action": "account-key", "x-way": "create" });
+  expect(paths["/api/passkey/authentication/start"]!.post!.security).toEqual([]);
+  expect(paths["/api/passkey/registration/start"]!.post).toMatchObject({ "x-action": "passkey", "x-way": "create" });
+  // An Access's own keys ask create (what the products declare): a product's agent registers its keys.
+  expect(paths["/api/access/key/set"]!.post).toMatchObject({ "x-action": "account-key", "x-way": "create" });
+  // What a token is: the Access alone, a GET.
+  expect(paths["/api/access/self/read"]!.get).toMatchObject({ security: [{ access: [] }] });
+  expect(paths["/api/access/self/read"]!.get!["x-action"]).toBeUndefined();
+  expect(paths["/api/access/self/read"]!.get!.summary).toContain("accessId");
+  const { description } = (openApiDocument("https://sharadox.com") as { info: { description: string } }).info;
+  expect(description).toContain('{ "status": "done", "result": … }');
+});
+
+test("lists the products' Communication sending, with the products' own Access", () => {
+  const send = document.paths["/api/communication/send"]!.post;
+  expect(send.operationId).toBe("communication-send");
+  expect(send.security).toEqual([{ applicationAccess: [] }]);
+  expect(document.components.securitySchemes.applicationAccess).toEqual({ type: "http", scheme: "bearer" });
+  expect(document.components.securitySchemes.access).toEqual({ type: "http", scheme: "bearer" });
+});

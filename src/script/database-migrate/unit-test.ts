@@ -6,6 +6,8 @@ import type { AccountServerDatabase } from "@sharadox/account-web-library/accoun
 import { accountMigrations } from "@sharadox/account-web-library/account-migration";
 import { checkAccountSystemMigrations } from "@sharadox/account-web-library/account-system-migration-check";
 import { migrateAccountSystem } from "@sharadox/account-web-library/account-system-migrate";
+import { TEST_FIELD_KEYRING } from "@sharadox/account-web-library/test-database";
+import { createFieldKey } from "@sharadox/field-encryption-web-library/field-keyring";
 import {
   databaseEndpoint,
   directDatabaseAddress,
@@ -42,14 +44,22 @@ afterEach(() => memory.close());
 
 const POOLED = "postgresql://owner:password@ep-quiet-lake-a1b2c3-pooler.us-east-1.aws.neon.tech/neondb?sslmode=require";
 const DIRECT = "postgresql://owner:password@ep-quiet-lake-a1b2c3.us-east-1.aws.neon.tech/neondb?sslmode=require";
+/** The field keys a deployment's environment holds (made here: never a real key). */
+const KEYS = {
+  FIELD_ENCRYPTION_KEYS: JSON.stringify([{ identifier: "test-one", key: createFieldKey() }]),
+  FIELD_INDEX_KEY: createFieldKey(),
+};
 const run = (environment: Record<string, string | undefined>) =>
-  migrateDeployDatabase(environment, {
-    connect: (address) => {
-      connected.push(address);
-      return { database: memory.database as Kysely<unknown>, close: async () => {} };
+  migrateDeployDatabase(
+    { ...KEYS, ...environment },
+    {
+      connect: (address) => {
+        connected.push(address);
+        return { database: memory.database as Kysely<unknown>, close: async () => {} };
+      },
+      log: (line) => lines.push(line),
     },
-    log: (line) => lines.push(line),
-  });
+  );
 
 test("index (production) and development migrate; every other branch (a feature preview) only looks; off Vercel nothing", () => {
   expect(migrationModeOf({ VERCEL: "1", VERCEL_GIT_COMMIT_REF: "index" })).toBe("migrate");
@@ -89,7 +99,7 @@ test("a feature preview never migrates the shared database: it says what it woul
   expect(await memory.database.introspection.getTables()).toEqual([]);
   expect(lines[0]).toBe("database: ep-quiet-lake-a1b2c3 (branch paging.development, check)");
   expect(lines).toContain(`pending (applied once merged into development): account/${accountMigrations[0]!.name}`);
-  await migrateAccountSystem(memory.database);
+  await migrateAccountSystem(memory.database, { keyring: TEST_FIELD_KEYRING });
   await memory.database
     .insertInto("account_migration" as never)
     .values({ name: "9999-newer", checksum: "x" } as never)
@@ -102,6 +112,21 @@ test("a feature preview never migrates the shared database: it says what it woul
   ]);
 });
 
+test("migrating needs the field keys (0020 encrypts the personal columns): without them the build fails, naming them", async () => {
+  await expect(
+    run({ VERCEL: "1", VERCEL_GIT_COMMIT_REF: "development", DATABASE_URL: DIRECT, FIELD_ENCRYPTION_KEYS: undefined }),
+  ).rejects.toThrow("FIELD_ENCRYPTION_KEYS");
+  expect(await memory.database.introspection.getTables()).toEqual([]);
+  // Only looking needs none.
+  await run({
+    VERCEL: "1",
+    VERCEL_GIT_COMMIT_REF: "paging.development",
+    DATABASE_URL: DIRECT,
+    FIELD_INDEX_KEY: undefined,
+  });
+  expect(lines[0]).toBe("database: ep-quiet-lake-a1b2c3 (branch paging.development, check)");
+});
+
 test("off Vercel (tests and CI use Postgres in memory) it connects to nothing", async () => {
   await run({ DATABASE_URL: DIRECT });
   expect(connected).toEqual([]);
@@ -109,7 +134,7 @@ test("off Vercel (tests and CI use Postgres in memory) it connects to nothing", 
 });
 
 test("a failed migration fails the build", async () => {
-  await migrateAccountSystem(memory.database);
+  await migrateAccountSystem(memory.database, { keyring: TEST_FIELD_KEYRING });
   await memory.database
     .updateTable("account_migration" as never)
     .set({ checksum: "edited" } as never)
@@ -122,7 +147,7 @@ test("a failed migration fails the build", async () => {
 test("by default it opens the direct address with Neon's driver, in the account schema, and closes it whatever happens", async () => {
   await expect(
     migrateDeployDatabase(
-      { VERCEL: "1", VERCEL_GIT_COMMIT_REF: "development", DATABASE_URL: POOLED },
+      { ...KEYS, VERCEL: "1", VERCEL_GIT_COMMIT_REF: "development", DATABASE_URL: POOLED },
       { log: () => {} },
     ),
   ).rejects.toThrow("unreachable");

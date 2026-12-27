@@ -16,6 +16,9 @@ import {
 import { createEmailChannel } from "@sharadox/account-web-library/email-channel";
 import { DEFAULT_LANGUAGE } from "@sharadox/account-web-library/language";
 import { createMemoryFileStorage } from "@sharadox/account-web-library/memory-file-storage";
+import { passkeyRelyingParty } from "@sharadox/account-web-library/passkey-relying-party";
+import { readFieldKeyring } from "@sharadox/field-encryption-web-library/field-keyring";
+import type { PasskeyRelyingParty } from "@sharadox/account-web-library/passkey-relying-party/type";
 import { ACCOUNT_APPLICATION } from "@sharadox/sharadox-web-library/content/account";
 import { preparedRules } from "@sharadox/sharadox-web-library/content/account-rule";
 import { SHARADOX_EMAIL } from "@sharadox/sharadox-web-library/content/email-design";
@@ -23,6 +26,8 @@ import { EMAIL_LOGO } from "@sharadox/sharadox-web-library/content/email-logo";
 import { EMAIL_LOGO_DARK } from "@sharadox/sharadox-web-library/content/email-logo-dark";
 import { SITE } from "@sharadox/sharadox-web-library/content/site";
 import { siteAddress } from "@sharadox/sharadox-account-web-application/server/site-address";
+import { productSiteOrigins } from "@sharadox/sharadox-account-web-application/server/company-origin";
+import { PRODUCT_APPLICATIONS } from "@sharadox/sharadox-account-web-application/server/product-application";
 import { prepareTestAuthenticatorApplications } from "@sharadox/sharadox-account-web-application/server/test-authenticator";
 import {
   TEST_ACCOUNTS,
@@ -71,8 +76,24 @@ export function siteOrigin(branch: string): string {
 }
 
 /**
+ * The relying party of the account site's passkeys at its origin: the registrable domain (`sharadox.com`, so a passkey
+ * made here works on every product of the domain), the name authenticators show (Sharadox), and the origins allowed
+ * to answer: this site's, then the products' on the same branch (`productSiteOrigins`), whose pages ask for the same
+ * passkeys to open the account's keys. A local server (`http://localhost:<port>`) has no products.
+ *
+ * @example
+ * siteRelyingParty("https://development.account.sharadox.com");
+ * // { identifier: "sharadox.com", name: "Sharadox", origins: ["https://development.account.sharadox.com",
+ * //   "https://development.calendar.sharadox.com", "https://development.credentials.sharadox.com"] }
+ */
+export function siteRelyingParty(accountOrigin: string): PasskeyRelyingParty {
+  return passkeyRelyingParty({ address: accountOrigin, name: SITE.name, origins: productSiteOrigins(accountOrigin) });
+}
+
+/**
  * Sets the account system up (the library's `prepareAccountSystem`: the owner's account, the site's Application and
- * its Rules, and on development branches the test accounts), then puts the test accounts in their states and, on the
+ * its Rules, on development branches the test accounts, and the products' sub-Applications, `PRODUCT_APPLICATIONS`,
+ * whose Index Roles every account gets), then puts the test accounts in their states and, on the
  * development database, gives
  * them their Authenticator Applications (`prepareTestAuthenticatorApplications`): the seed,
  * also put back after a test data reset (`resetTestData`). It never migrates: the build did (`pnpm database:migrate`,
@@ -86,6 +107,7 @@ export async function prepareAccountServer(server: AccountServer, environment: E
     owner: ownerOf(environment),
     rules: preparedRules(),
     previewAccounts: TEST_ACCOUNTS,
+    subApplications: PRODUCT_APPLICATIONS,
   });
   if (!prepared) return;
   await prepareTestAccountStates(server, prepared);
@@ -97,8 +119,10 @@ export async function prepareAccountServer(server: AccountServer, environment: E
  * root secret `ACCOUNT_SECRET` (32 characters or more), the site's one sender for every automated email
  * (`EMAIL_SENDER_ADDRESS`, communications@web.sharadox.com, through Amazon SES as the site's role:
  * `EMAIL_SERVER_AMAZON_SES_ROLE`, `EMAIL_SERVER_AMAZON_SES_REGION`), files in S3 (`FILE_STORAGE_AMAZON_S3_*`, under
- * the branch Vercel built, `VERCEL_GIT_COMMIT_REF`), and the site's Application owned by the account of
- * `ACCOUNT_OWNER_EMAIL` (left out: no Application yet). `ACCOUNT_TEST_DATABASE=memory` starts the end-to-end tests'
+ * the branch Vercel built, `VERCEL_GIT_COMMIT_REF`), passkeys for the branch's origin and its products
+ * (`siteRelyingParty`), and the site's Application owned by the account of
+ * `ACCOUNT_OWNER_EMAIL` (left out: no Application yet), and the field keys that encrypt the personal columns
+ * (`FIELD_ENCRYPTION_KEYS`, `FIELD_INDEX_KEY`: field-encryption-web-library's `readFieldKeyring`). `ACCOUNT_TEST_DATABASE=memory` starts the end-to-end tests'
  * server instead (never on Vercel).
  *
  * @example
@@ -111,6 +135,8 @@ export async function startAccountServer(environment: Environment): Promise<Acco
   const address = environment.EMAIL_SENDER_ADDRESS?.trim();
   if (!address) throw new Error("EMAIL_SENDER_ADDRESS is missing");
   const branch = fileStorageBranch(environment);
+  // The personal columns' field keys (FIELD_ENCRYPTION_KEYS, FIELD_INDEX_KEY): missing, the server doesn't start.
+  const keyring = readFieldKeyring(environment);
   const server: AccountServer = {
     // The account system's own schema in the domain's database (sharadox-database; the main site has none).
     database: createDatabase<AccountServerDatabase>({
@@ -128,14 +154,17 @@ export async function startAccountServer(environment: Environment): Promise<Acco
     }),
     fileStorage: amazonS3FileStorageFromEnvironment(environment),
     secret,
+    keyring,
     application: { identifier: ACCOUNT_APPLICATION.identifier, branch, languages: SPOKEN_LANGUAGES },
+    relyingParty: siteRelyingParty(siteOrigin(branch)),
   };
   await prepareAccountServer(server, environment);
   return server;
 }
 
 /**
- * For end-to-end tests on this machine only: Postgres and files in memory, and every Email written as a JSON line to
+ * For end-to-end tests on this machine only: Postgres and files in memory, the test database's field keys
+ * (`TEST_FIELD_KEYRING`), and every Email written as a JSON line to
  * `ACCOUNT_TEST_OUTBOX` instead of being sent (`{ to, code }` or `{ to, communication }`). Every test signs in from this
  * machine's one address, so the limits are wide (they are tested in the library) and the proof of work is light.
  */
@@ -144,9 +173,10 @@ async function startForTests(environment: Environment): Promise<AccountServer> {
   const outbox = environment.ACCOUNT_TEST_OUTBOX;
   if (!outbox) throw new Error("ACCOUNT_TEST_OUTBOX is missing");
   const { createMemoryDatabase } = await import("@sharadox/database-web-library/memory-database");
+  const { TEST_FIELD_KEYRING } = await import("@sharadox/account-web-library/test-database");
   const { database } = await createMemoryDatabase<AccountServerDatabase>();
   // A database made just now: its tables come here (deployed, the build makes them).
-  await migrateAccountSystem(database);
+  await migrateAccountSystem(database, { keyring: TEST_FIELD_KEYRING });
   const write = (line: object) => appendFile(outbox, `${JSON.stringify(line)}\n`);
   const server: AccountServer = {
     database,
@@ -156,11 +186,13 @@ async function startForTests(environment: Environment): Promise<AccountServer> {
     },
     fileStorage: createMemoryFileStorage(),
     secret: "a-test-secret-that-never-leaves-this-machine",
+    keyring: TEST_FIELD_KEYRING,
     application: {
       identifier: ACCOUNT_APPLICATION.identifier,
       branch: "development",
       languages: SPOKEN_LANGUAGES,
     },
+    relyingParty: siteRelyingParty(`http://localhost:${environment.PORT ?? 3210}`),
     limits: {
       difficulty: 4,
       perAddress: { capacity: 1_000, refillPerSecond: 10 },

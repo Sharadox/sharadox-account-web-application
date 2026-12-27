@@ -13,6 +13,7 @@ import {
 } from "@sharadox/sharadox-account-web-application/server/access-cookie";
 import { runAccountOperation } from "@sharadox/sharadox-account-web-application/server/account-operation";
 import { ACCOUNT_OPERATIONS } from "@sharadox/sharadox-account-web-application/server/account-operation-list";
+import { KEY_OPERATIONS } from "@sharadox/sharadox-account-web-application/server/key-operation-list";
 import type { OperationResult } from "@sharadox/sharadox-account-web-application/server/account-operation/type";
 import { accountServer } from "@sharadox/sharadox-account-web-application/server/account-server";
 import {
@@ -23,6 +24,9 @@ import {
 import { readSignedIn } from "@sharadox/sharadox-account-web-application/server/signed-in";
 import { expireTag } from "@sharadox/sharadox-account-web-application/server/tag-expire";
 
+/** What the screens run: the account operations and the key operations (passkeys, the end-to-end keys). */
+const BROWSER_OPERATIONS = [...ACCOUNT_OPERATIONS, ...KEY_OPERATIONS];
+
 /** Operations whose success signs an account in on this browser. */
 const SIGNING_IN = new Set(["authentication-complete", "account-create"]);
 /** Operations whose success ends the account in use on this browser. */
@@ -30,11 +34,11 @@ const SIGNING_OUT = new Set(["sign-out", "access-delete-all", "account-delete"])
 /** Operations a bot must not run from a page: sending a code, or making a row (Vercel BotID; verified bots pass). */
 const PEOPLE_ONLY = new Set([
   "authentication-code-request",
-  ...ACCOUNT_OPERATIONS.filter((operation) => operation.creates).map((operation) => operation.name),
+  ...BROWSER_OPERATIONS.filter((operation) => operation.creates).map((operation) => operation.name),
 ]);
 
 /**
- * Runs an account operation from the browser (a server action): refused to what Vercel BotID calls a bot when it
+ * Runs an account operation or a key operation (`KEY_OPERATIONS`) from the browser (a server action): refused to what Vercel BotID calls a bot when it
  * sends a code or makes a row (the page's path is in `src/instrumentation-client.ts`); as the account in use (its Access from the cookie),
  * from the visitor's address, in the page's language, with Emails sent after the answer. Then what the browser
  * keeps: signing in keeps the new Access in the cookie (its token never goes back to the page) and makes its account
@@ -45,12 +49,13 @@ const PEOPLE_ONLY = new Set([
  * return runFromBrowser("account-name-set", { name }, locale);
  */
 export async function runFromBrowser(name: string, input: unknown, locale: string): Promise<OperationResult> {
-  // What BotID calls a bot gets a reason that says nothing of why.
-  if (PEOPLE_ONLY.has(name) && (await isUnwantedBot())) return { status: "refused", reason: "unavailable" };
+  // What BotID calls a bot is told only that no person was confirmed (a person flagged by mistake tries again), never
+  // that sending is paused: that is the sending cap's `unavailable`.
+  if (PEOPLE_ONLY.has(name) && (await isUnwantedBot())) return { status: "refused", reason: "unconfirmed" };
   const signedIn = await readSignedIn();
   const server = signedIn?.server ?? (await accountServer());
   const language = await supportedLanguage(server, locale);
-  const { result, changes } = await runAccountOperation(ACCOUNT_OPERATIONS, name, input, {
+  const { result, changes } = await runAccountOperation(BROWSER_OPERATIONS, name, input, {
     server,
     access: signedIn?.current.access ?? null,
     clientAddress: clientAddress(await headers()),
