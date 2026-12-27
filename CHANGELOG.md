@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/sharadox-account-web-application`, newest first.
 
+## 0.1.4
+
+The sign-in page holds its size while the screen streams in (account-web-library's AuthenticationScreenFallback as the Suspense fallback): no layout shift.
+
 ## 0.1.3
 
 Header logos by the owner's rule (2026-12-26): the plain owner logo, the same on phones, one link to the owner's home.
