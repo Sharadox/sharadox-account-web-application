@@ -74,8 +74,8 @@ test("a passkey signs in again with no Identifier", async ({ page, browserName }
   // Signed out, the device's passkey names the account.
   await page.context().clearCookies();
   await page.goto("/en/authentication");
+  // One press: the device asks for its passkey at once (discoverable), with no second step.
   await page.getByRole("button", { name: "Sign In With a Passkey" }).click();
-  await page.getByRole("button", { name: "Use Passkey" }).click();
   await expect(page).toHaveURL(/\/en$/);
   await expect(page.getByText(`@${identifier}`)).toBeVisible();
 });
