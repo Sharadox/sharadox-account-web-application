@@ -16,7 +16,7 @@ vi.mock("next/server", () => ({ connection: async () => {} }));
 
 const { default: RulesPage, generateMetadata } = await import("./page");
 
-test("the Rules sit in an application's section, like the account's other pages, under the Account lockup", async () => {
+test("the Rules sit in an application's section, like the account's other pages, under the owner's logo", async () => {
   const frame = (await RulesPage({ params: Promise.resolve({ locale: "pt" }) } as never)) as ReactElement<{
     product: string;
     children: ReactElement;
