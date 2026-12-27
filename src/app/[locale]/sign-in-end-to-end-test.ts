@@ -217,3 +217,37 @@ test("the 404 has the same bar and footer as every other page, account part incl
     expect(await frameNames(page), missing).toEqual(rules);
   }
 });
+
+test("the sign-in page holds its size while the screen streams in: the screen's box and the footer stand where they end up (no layout shift)", async ({
+  browser,
+  page,
+}) => {
+  const screenBox = (on: typeof page) =>
+    on
+      .locator("section", { has: on.getByRole("heading", { level: 1 }) })
+      .last()
+      .boundingBox();
+  // What a slow connection shows first: the page's shell, up to the parts streamed in after it (React's hidden "S:"
+  // segments), without JavaScript to fill them in.
+  const shell = await browser.newContext({ javaScriptEnabled: false, baseURL: test.info().project.use.baseURL });
+  const first = await shell.newPage();
+  await first.setViewportSize(page.viewportSize()!);
+  await first.route("**/en/authentication", async (route) => {
+    const response = await route.fetch();
+    const body = await response.text();
+    const streamed = body.indexOf('<div hidden id="S:');
+    expect(streamed).toBeGreaterThan(0);
+    await route.fulfill({ response, body: body.slice(0, streamed) });
+  });
+  await first.goto("/en/authentication");
+  const before = { screen: await screenBox(first), footer: (await first.locator("footer").boundingBox())!.y };
+  await shell.close();
+  await page.goto("/en/authentication");
+  await expect(page.getByRole("button", { name: "Identifier" })).toBeEnabled();
+  expect(await screenBox(page)).toEqual(before.screen);
+  // Only development deployments add Reset Test Data below the screen once the request is known (never in
+  // production): the footer moves by that section's height and nothing more.
+  const reset = (await page.locator("#test-data").boundingBox())?.height ?? 0;
+  const after = (await page.locator("footer").boundingBox())!.y;
+  expect(Math.abs(after - before.footer - reset)).toBeLessThan(2);
+});

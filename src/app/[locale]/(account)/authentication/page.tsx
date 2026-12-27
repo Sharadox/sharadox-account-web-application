@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { ADD_ACCOUNT } from "@sharadox/account-web-library/account-area";
 import { AuthenticationScreen } from "@sharadox/account-web-library/authentication-screen";
+import { AuthenticationScreenFallback } from "@sharadox/account-web-library/authentication-screen-fallback";
 import { AccountPanel } from "@sharadox/sharadox-account-web-application/component/account-panel";
 import { ACCOUNT_PATH } from "@sharadox/sharadox-web-library/content/account";
 import type { Locale } from "@sharadox/sharadox-web-library/content/locale/type";
@@ -65,7 +66,7 @@ export default async function AccountAuthentication({ params, searchParams }: Pa
   return (
     <>
       <AccountPanel>
-        <Suspense fallback={null}>
+        <Suspense fallback={<AuthenticationScreenFallback locale={locale} />}>
           <Authentication locale={locale} searchParams={searchParams} />
         </Suspense>
       </AccountPanel>
