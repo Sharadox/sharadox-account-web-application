@@ -40,8 +40,14 @@ const OTHER_KEY_ROUTES: Record<string, KeyRoute> = {
     way: { action: "account-key", way: "read" },
   },
   "access/key/set": {
-    summary: "An artificial-intelligence Access's own public keys (an agent's), so folders can be shared with it.",
-    way: { action: "account-key", way: "write" },
+    summary:
+      "An artificial-intelligence Access's own public keys (an agent's, of this site or a product such as Sharadox Calendar), so folders can be shared with it; setting them again replaces them. Answers `{ set: true, accessId }`.",
+    way: { action: "account-key", way: "create" },
+  },
+  "access/self/read": {
+    summary:
+      "The caller's own Access, as its token says: `{ accessId, accountId, applicationIdentifier, type, createdAt, expiresAt }` (never a secret), for an agent that needs its own Access id.",
+    way: null,
   },
   "account/key/device-share/create": {
     summary: "Keeps this device's share of the account key (encrypted on the server), for Keep This Device Unlocked.",
@@ -114,7 +120,7 @@ const DESCRIPTION = [
     .map(([kind, maximum]) => `${maximum} ${kind}`)
     .join(", ")}; row creation is rate limited per account and per address.`,
   "Sign In with Sharadox (OAuth 2.0 authorization code with PKCE S256): send the person to `/<en|pt>/authorization?client_id=<Application identifier>&redirect_uri=<registered return address>&code_challenge=<S256>&state=<yours>`; they come back with `code` (or `error=access_denied`), which `/api/oauth/token` exchanges for an Access.",
-  'Passkeys and the end-to-end keys are the key routes, at `/api/<path>` (not under /api/account/ alone): /api/passkey/registration/start and /complete, /api/passkey/delete, Sign In With a Passkey (/api/passkey/authentication/start, /complete), /api/account/key/… (read, create, wrap/add, wrap/delete, recovery/set, device-share, passkey/authentication) and /api/account/public-key/read, /api/access/key/set. Their answer is `{ "status": "done", "result": … }`. The keys are made and opened by the client; the server keeps them sealed and can never open them.',
+  'Passkeys and the end-to-end keys are the key routes, at `/api/<path>` (not under /api/account/ alone): /api/passkey/registration/start and /complete, /api/passkey/delete, Sign In With a Passkey (/api/passkey/authentication/start, /complete), /api/account/key/… (read, create, wrap/add, wrap/delete, recovery/set, device-share, passkey/authentication) and /api/account/public-key/read, /api/access/key/set, /api/access/self/read (your own Access id). A product\'s own Access (of Sharadox Calendar or Sharadox Credentials) may call /api/access/key/set, /api/access/self/read, /api/account/public-key/read and /api/account/key/read, never a route that changes the account\'s keys, wraps or passkeys. Their answer is `{ "status": "done", "result": … }`. The keys are made and opened by the client; the server keeps them sealed and can never open them.',
   "Every list answers a page at a time: at most 100 items (`limit` from 1 to 100, 100 when left out) and `nextCursor`; send it back as `cursor` for the next page, until `nextCursor` is null. A cursor is opaque and belongs to its list (another list's is refused as `input`); each list keeps its order (newest first, or by identifier).",
   "Each operation is called at `/api/account/<object path>/<verb>` and does one way (create, read, write or delete) of one Action, given as `x-action` and `x-way`, so an Access can be limited to exactly the ways it needs.",
   "What an account may do comes from its Roles in the site's Application: each Role permits or prohibits ways of Actions, and a Prohibition beats any Permission (refused with `prohibition`). Punishments give Roles while issued: a Ban gives the `ban` Role, which prohibits everything but reading the account's Punishments (punishment/list), asking for a Punishment Review, downloading the account's data, reading and changing its Communication settings, signing out, deleting the account and reading what it may do (authorization/list). authorization/list answers every way at once, so a program can disable what it may not do, as the site's screens do.",
