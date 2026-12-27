@@ -49,8 +49,9 @@ const PEOPLE_ONLY = new Set([
  * return runFromBrowser("account-name-set", { name }, locale);
  */
 export async function runFromBrowser(name: string, input: unknown, locale: string): Promise<OperationResult> {
-  // What BotID calls a bot gets a reason that says nothing of why.
-  if (PEOPLE_ONLY.has(name) && (await isUnwantedBot())) return { status: "refused", reason: "unavailable" };
+  // What BotID calls a bot is told only that no person was confirmed (a person flagged by mistake tries again), never
+  // that sending is paused: that is the sending cap's `unavailable`.
+  if (PEOPLE_ONLY.has(name) && (await isUnwantedBot())) return { status: "refused", reason: "unconfirmed" };
   const signedIn = await readSignedIn();
   const server = signedIn?.server ?? (await accountServer());
   const language = await supportedLanguage(server, locale);

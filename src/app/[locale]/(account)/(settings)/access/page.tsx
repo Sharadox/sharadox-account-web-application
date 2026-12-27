@@ -11,13 +11,14 @@ import {
   readAccessPageAction,
   setAccessTypeAction,
 } from "@sharadox/sharadox-account-web-application/action/account";
+import { applicationWords } from "@sharadox/sharadox-account-web-application/server/application-word";
 import { accessData, grantableActionData } from "@sharadox/sharadox-account-web-application/server/screen-data";
 
 /** Access: where the account is signed in and its keys for agents and programs, and creating one. */
 export default async function AccountAccess({ params }: PageProps<"/[locale]/access">) {
   const locale = (await params).locale as Locale;
   const section = ACCOUNT_WORDS.section;
-  const words = accountWords(locale);
+  const words = { ...accountWords(locale), ...applicationWords(locale) };
   return (
     <>
       <AccountSection

@@ -18,6 +18,11 @@ import { ACCOUNT_OPERATIONS } from "@sharadox/sharadox-account-web-application/s
 import { registerTestPasskey } from "@sharadox/account-web-library/test-passkey";
 import { createAccountKey } from "@sharadox/account-web-library/account-key-create";
 import { TEST_ACCOUNT_SETUP } from "@sharadox/account-web-library/test-account-key";
+import { may } from "@sharadox/account-web-library/authorization-check";
+import { setUpSubApplication } from "@sharadox/account-web-library/sub-application-set-up";
+import { createTestAccount } from "@sharadox/account-web-library/test-account";
+import { createTestApplication } from "@sharadox/account-web-library/test-application";
+import { CALENDAR_APPLICATION } from "@sharadox/sharadox-web-library/content/product-application";
 
 let testServer: TestServer;
 const later: (() => Promise<void>)[] = [];
@@ -1220,4 +1225,56 @@ test("an operation's error other than a list's cursor is no refusal: it goes on 
       },
     ),
   ).rejects.toThrow("broken");
+});
+
+test("Create Access makes a key for a sub-Application of the site's, never for a foreign Application", async () => {
+  const { database } = testServer.server;
+  const site = testServer.server.application.identifier;
+  // Sharadox Calendar, a sub-Application of the site's own; and another owner's Application, no part of the site.
+  await setUpSubApplication(testServer.server, { ...CALENDAR_APPLICATION, parentIdentifier: site });
+  const stranger = await createTestAccount(database, "stranger");
+  await createTestApplication(database, stranger.accountId, "foreign-application");
+  const { access } = await signUp("agent-owner@example.com", "agent-owner");
+  expect(
+    await call(
+      "access-create",
+      { type: "artificial-intelligence", applicationIdentifier: "foreign-application" },
+      access,
+    ),
+  ).toEqual({ status: "refused", reason: "application" });
+  const agent = await call(
+    "access-create",
+    {
+      type: "artificial-intelligence",
+      applicationIdentifier: CALENDAR_APPLICATION.identifier,
+      authorizations: [{ actionIdentifier: "calendar", way: "read" }],
+    },
+    access,
+  );
+  expect(agent).toMatchObject({ status: "done", token: expect.any(String) });
+  const agentAccess = (await readAccess(database, {
+    token: agent.token as string,
+    applicationIdentifier: CALENDAR_APPLICATION.identifier,
+    now: clock,
+  }))!;
+  expect(agentAccess.type).toBe("artificial-intelligence");
+  expect(
+    await may(database, {
+      access: agentAccess,
+      applicationIdentifier: CALENDAR_APPLICATION.identifier,
+      actionIdentifier: "calendar",
+      way: "read",
+      now: clock,
+    }),
+  ).toEqual({ allowed: true });
+  // Its specific Authorizations hold: reading only.
+  expect(
+    await may(database, {
+      access: agentAccess,
+      applicationIdentifier: CALENDAR_APPLICATION.identifier,
+      actionIdentifier: "calendar",
+      way: "write",
+      now: clock,
+    }),
+  ).toEqual({ allowed: false, reason: "authorization" });
 });
