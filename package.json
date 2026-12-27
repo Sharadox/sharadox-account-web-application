@@ -31,7 +31,7 @@
     "*.{scss,css,json,md,yml,yaml}": "prettier --write"
   },
   "dependencies": {
-    "@sharadox/account-web-library": "0.33.0-sign-in-layout-shift.372",
+    "@sharadox/account-web-library": "0.33.0-development.375",
     "@sharadox/animation-web-library": "^0.5.1",
     "@sharadox/database-web-library": "^0.8.1",
     "@sharadox/email-web-library": "^0.10.1",

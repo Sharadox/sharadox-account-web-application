@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@sharadox/account-web-library':
-        specifier: 0.33.0-sign-in-layout-shift.372
-        version: 0.33.0-sign-in-layout-shift.372(@electric-sql/pglite@0.5.16)(@types/node@24.19.2)(eslint@9.39.5)(next@16.4.5(@babel/core@7.29.13)(@playwright/test@1.65.0)(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 0.33.0-development.375
+        version: 0.33.0-development.375(@electric-sql/pglite@0.5.16)(@types/node@24.19.2)(eslint@9.39.5)(next@16.4.5(@babel/core@7.29.13)(@playwright/test@1.65.0)(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@sharadox/animation-web-library':
         specifier: ^0.5.1
         version: 0.5.1(@react-three/fiber@9.8.2(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.180.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.180.0)
@@ -1064,8 +1064,8 @@ packages:
       react-dom:
         optional: true
 
-  '@sharadox/account-web-library@0.33.0-sign-in-layout-shift.372':
-    resolution: {integrity: sha512-Pbi3cyZgP9bBe/TiESW1dtNQkLT4s3uuLoC19j5deGrXZn0Gixat63rfJcjYmtJErCkeeQOKl1WfpX8sZLRfXg==}
+  '@sharadox/account-web-library@0.33.0-development.375':
+    resolution: {integrity: sha512-isW8BHuDtAu5L4r616gjbB6ajxES2SKJfFvHIqKGEJ64te/RfK0T4gQC4oZXbuxlMqOZ9Wg7hbKnqD6r6xUYZw==}
     engines: {node: '>=26'}
     peerDependencies:
       next: '>=16'
@@ -4555,7 +4555,7 @@ snapshots:
       - eslint
       - vue
 
-  '@sharadox/account-web-library@0.33.0-sign-in-layout-shift.372(@electric-sql/pglite@0.5.16)(@types/node@24.19.2)(eslint@9.39.5)(next@16.4.5(@babel/core@7.29.13)(@playwright/test@1.65.0)(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@sharadox/account-web-library@0.33.0-development.375(@electric-sql/pglite@0.5.16)(@types/node@24.19.2)(eslint@9.39.5)(next@16.4.5(@babel/core@7.29.13)(@playwright/test@1.65.0)(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@sharadox/database-web-library': 0.8.1(@electric-sql/pglite@0.5.16)(eslint@9.39.5)
       '@sharadox/email-web-library': 0.10.1
