@@ -117,7 +117,9 @@ and their server actions.
   `administration+normal@`, `+temporary-ban@`, `+permanent-ban@` and `+punishment-review@sharadox.com`, with their
   Bans and Punishment Review, and the Authenticator Applications agents sign in with
   (`TEST_AUTHENTICATOR_SECRETS`: `Sharadox`, `test-normal`, `test-temporary-ban`, `test-permanent-ban`,
-  `test-punishment-review`; codes from account-web-library's `testAuthenticatorCode`).
+  `test-punishment-review`; codes from account-web-library's `testAuthenticatorCode`), and the products' known
+  Application secrets (`TEST_APPLICATION_SECRETS`, `src/server/test-application-secret`), set after the
+  sub-Applications so Sharadox Calendar's `client_credentials` survive every test data reset.
 - **Reset Test Data (development only):** `POST /api/test-data/reset` deletes every account and everything made since
   (files first) and puts the seed back. It refuses on production, on `index` and on any database but the development
   endpoint (`src/server/test-data-allowed`, `DEVELOPMENT_DATABASE_ENDPOINT`: a placeholder until the Neon project
@@ -145,6 +147,10 @@ Names only; values in the credentials snapshot. Set for production and preview u
   `FILE_STORAGE_AMAZON_S3_ROLE` (`/sharadox/storage/sharadox-account-web-application-storage` on production, `-preview`
   on preview); objects under `<branch>/account/…`
 - `TEST_AUTHENTICATOR_SECRETS` (preview only, sensitive)
+- `TEST_APPLICATION_SECRETS` (preview only, sensitive): a JSON list `[{ "identifier":
+"sharadox-calendar-web-application", "secret": "<32 characters or more>" }]`, each product's known
+  `client_credentials` secret, which the development seed stores (as its SHA-256) after every start and test data
+  reset; the product's own variable holds the same secret. Malformed, the seed stops without printing it.
 - `TURBOREPO_REMOTE_CACHE_SIGNATURE_KEY`
 
 GitHub secrets: `PRODUCTION_CRON_SECRET`, `DEVELOPMENT_CRON_SECRET`, `VERCEL_AUTOMATION_BYPASS_SECRET`,

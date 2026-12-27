@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/sharadox-account-web-application`, newest first.
 
+## 0.3.3
+
+On development, the seed gives the products' sub-Applications their known client_credentials secrets from TEST_APPLICATION_SECRETS, so Sharadox Calendar keeps signing in as itself after every test data reset.
+
 ## 0.3.2
 
 A product's own artificial-intelligence Access (Sharadox Calendar's, Sharadox Credentials') registers its keys on /api/access/key/set (account-key create) and reads its own Access id on GET /api/access/self/read, in /openapi.json, the agent guide and llms.txt; a product's Access never reaches a route that changes the account's keys, wraps or passkeys; each Access card shows its Access ID with a copy button; account-web-library 0.39.

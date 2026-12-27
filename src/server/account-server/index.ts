@@ -29,6 +29,7 @@ import { siteAddress } from "@sharadox/sharadox-account-web-application/server/s
 import { productSiteOrigins } from "@sharadox/sharadox-account-web-application/server/company-origin";
 import { PRODUCT_APPLICATIONS } from "@sharadox/sharadox-account-web-application/server/product-application";
 import { prepareTestAuthenticatorApplications } from "@sharadox/sharadox-account-web-application/server/test-authenticator";
+import { prepareTestApplicationSecretSeed } from "@sharadox/sharadox-account-web-application/server/test-application-secret";
 import {
   TEST_ACCOUNTS,
   prepareTestAccountStates,
@@ -95,7 +96,8 @@ export function siteRelyingParty(accountOrigin: string): PasskeyRelyingParty {
  * its Rules, on development branches the test accounts, and the products' sub-Applications, `PRODUCT_APPLICATIONS`,
  * whose Index Roles every account gets), then puts the test accounts in their states and, on the
  * development database, gives
- * them their Authenticator Applications (`prepareTestAuthenticatorApplications`): the seed,
+ * them their Authenticator Applications (`prepareTestAuthenticatorApplications`) and the products' sub-Applications
+ * their known secrets (`prepareTestApplicationSecretSeed`): the seed,
  * also put back after a test data reset (`resetTestData`). It never migrates: the build did (`pnpm database:migrate`,
  * src/script/database-migrate), before this deployment served anyone.
  *
@@ -112,6 +114,8 @@ export async function prepareAccountServer(server: AccountServer, environment: E
   if (!prepared) return;
   await prepareTestAccountStates(server, prepared);
   await prepareTestAuthenticatorApplications(server, environment);
+  // After prepareAccountSystem set up the products' sub-Applications: their known secrets need them to exist.
+  await prepareTestApplicationSecretSeed(server, environment);
 }
 
 /**
