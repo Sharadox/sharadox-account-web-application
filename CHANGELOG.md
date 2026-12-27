@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/sharadox-account-web-application`, newest first.
 
+## 0.1.2
+
+Header logos by the owner's rule (2026-12-26): the plain owner logo, the same on phones, one link to the owner's home.
+
 ## 0.1.1
 
 The bar's icons are 14 px, and the Avatar sits in the Sign In button's box (the account icon without a picture, active while its menu is open).

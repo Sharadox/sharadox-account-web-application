@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: LayoutProps<"/[locale]">): Pr
 
 /**
  * The account site's frame, kept while moving between its areas (only the page changes): sharadox.com's bar, with the
- * "[icon] Sharadox / Account" lockup (two links) and the account in it, and its footer, both leading to sharadox.com
+ * owner's logo (one link to sharadox.com) and the account in it, and its footer, both leading to sharadox.com
  * on the same branch.
  */
 export default async function AccountLayout({ children, params }: LayoutProps<"/[locale]">) {

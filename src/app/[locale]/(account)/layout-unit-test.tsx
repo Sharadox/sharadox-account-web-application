@@ -11,7 +11,7 @@ vi.mock("@sharadox/sharadox-account-web-application/server/main-site", () => ({
 
 const { default: AccountLayout, generateMetadata } = await import("./layout");
 
-test("the account's pages sit in an application's section, in sharadox.com's frame with the Account lockup", async () => {
+test("the account's pages sit in an application's section, in sharadox.com's frame with the owner's logo", async () => {
   const frame = (await AccountLayout({
     children: null,
     params: Promise.resolve({ locale: "en" }),

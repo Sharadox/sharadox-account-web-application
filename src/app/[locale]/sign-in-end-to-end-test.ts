@@ -16,23 +16,22 @@ function accountButton(page: Page) {
   return page.getByRole("banner").getByRole("link", { name: "Sign In", exact: true });
 }
 
-test("the logo is two links: the mark to the main site's home, the word to Account Settings, in both languages", async ({
+test("the logo is one link to the main site's home, in both languages; signed out, Account Settings asks to sign in", async ({
   page,
 }) => {
   await page.goto("/en/rules");
   const header = page.getByRole("banner");
   // A local server has no branch: the main site is production's.
-  await expect(header.getByRole("link", { name: "Sharadox", exact: true })).toHaveAttribute(
+  await expect(header.getByRole("link", { name: "Sharadox Home", exact: true })).toHaveAttribute(
     "href",
     "https://sharadox.com/en",
   );
-  await expect(header.getByRole("link", { name: "Sharadox Account", exact: true })).toHaveAttribute("href", "/en");
   await page.goto("/pt/rules");
-  await expect(header.getByRole("link", { name: "Sharadox", exact: true })).toHaveAttribute(
+  await expect(header.getByRole("link", { name: "Página Inicial da Sharadox", exact: true })).toHaveAttribute(
     "href",
     "https://sharadox.com/pt",
   );
-  await header.getByRole("link", { name: "Sharadox Account", exact: true }).click();
+  await page.goto("/pt");
   // Signed out, Account Settings asks to sign in first.
   await expect(page).toHaveURL(/\/pt\/authentication$/);
 });
