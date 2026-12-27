@@ -10,6 +10,9 @@ import {
   CREDENTIALS_APPLICATION,
 } from "@sharadox/sharadox-web-library/content/product-application";
 import { EVENT_REMINDER } from "@sharadox/sharadox-account-web-application/server/product-communication";
+import { TEST_ACCOUNTS } from "@sharadox/sharadox-account-web-application/server/test-account";
+import { createTestAccount } from "@sharadox/account-web-library/test-account";
+import { readAccountApplicationEntry } from "@sharadox/account-web-library/application-entry-read";
 
 let testServer: TestServer;
 beforeAll(async () => {
@@ -54,19 +57,54 @@ test("Sharadox Calendar and Sharadox Credentials, sub-Applications of the Sharad
   expect(PRODUCT_APPLICATIONS.every(({ languages }) => languages?.join() === "pt")).toBe(true);
 });
 
-test("the shared declarations of sharadox-web-library, Calendar's with its event reminder", () => {
+/** The test accounts as each product's preview accounts: let in while it is closed, with no Role of their own. */
+const PREVIEW_ACCOUNTS = TEST_ACCOUNTS.map(({ name, identifier, email }) => ({ name, identifier, email, roles: [] }));
+
+test("the shared declarations of sharadox-web-library, Calendar's with its event reminder, the test accounts let in", () => {
   expect(PRODUCT_APPLICATIONS).toEqual([
-    { ...CALENDAR_APPLICATION, communications: [EVENT_REMINDER] },
-    CREDENTIALS_APPLICATION,
+    { ...CALENDAR_APPLICATION, communications: [EVENT_REMINDER], previewAccounts: PREVIEW_ACCOUNTS },
+    { ...CREDENTIALS_APPLICATION, previewAccounts: PREVIEW_ACCOUNTS },
   ]);
+  // Both closed on every branch (owner's decision, 2026-12-27).
+  expect(PRODUCT_APPLICATIONS.map(({ closed }) => closed)).toEqual([true, true]);
+});
+
+test("closed: the owner and the test accounts get in, an account made later doesn't", async () => {
+  const closedServer = await createTestServer();
+  closedServer.server.application = { ...closedServer.server.application, identifier: ACCOUNT_APPLICATION.identifier };
+  try {
+    const prepared = await prepareAccountSystem(closedServer.server, {
+      owner: { name: "Owner", identifier: "Owner", email: "owner@example.com" },
+      rules: preparedRules(),
+      previewAccounts: TEST_ACCOUNTS,
+      subApplications: PRODUCT_APPLICATIONS,
+    });
+    const { database } = closedServer.server;
+    const later = await createTestAccount(database, "later-account");
+    const accounts = await database.selectFrom("account").select("id").execute();
+    expect(accounts).toHaveLength(TEST_ACCOUNTS.length + 2);
+    for (const { identifier } of PRODUCT_APPLICATIONS) {
+      const { id: applicationId } = await database
+        .selectFrom("application")
+        .select("id")
+        .where("identifier", "=", identifier)
+        .executeTakeFirstOrThrow();
+      for (const { id: accountId } of accounts)
+        expect(await readAccountApplicationEntry(database, { accountId, applicationId })).toBe(
+          accountId === later.accountId ? "closed" : "open",
+        );
+    }
+    expect(prepared!.ownerAccountId).toBeTruthy();
+  } finally {
+    await closedServer.close();
+  }
 });
 
 test("set up with the account system: their Index and Ban Roles, the Index Role given to every account", async () => {
-  const previewAccount = { name: "Test Account", identifier: "test-normal", email: "test@example.com" };
   const prepared = await prepareAccountSystem(testServer.server, {
     owner: { name: "Owner", identifier: "Owner", email: "owner@example.com" },
     rules: preparedRules(),
-    previewAccounts: [previewAccount],
+    previewAccounts: TEST_ACCOUNTS,
     subApplications: PRODUCT_APPLICATIONS,
   });
   expect(prepared).toBeTruthy();
@@ -84,8 +122,10 @@ test("set up with the account system: their Index and Ban Roles, the Index Role 
     .execute();
   expect(roles.map(({ role }) => role)).toEqual([
     "calendar-ban",
+    "calendar-entry",
     "calendar-index",
     "credentials-ban",
+    "credentials-entry",
     "credentials-index",
   ]);
   const given = await database
@@ -95,7 +135,7 @@ test("set up with the account system: their Index and Ban Roles, the Index Role 
     .where("role.identifier", "in", ["calendar-index", "credentials-index"])
     .execute();
   const accounts = await database.selectFrom("account").select("id").execute();
-  expect(accounts.length).toBe(2);
+  expect(accounts.length).toBe(TEST_ACCOUNTS.length + 1);
   for (const { id } of accounts)
     expect(
       given
