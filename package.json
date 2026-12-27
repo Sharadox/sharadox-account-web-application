@@ -1,6 +1,6 @@
 {
   "name": "@sharadox/sharadox-account-web-application",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.34.9",
@@ -31,14 +31,14 @@
     "*.{scss,css,json,md,yml,yaml}": "prettier --write"
   },
   "dependencies": {
-    "@sharadox/account-web-library": "0.35.0-development.381",
+    "@sharadox/account-web-library": "0.36.0-development.388",
     "@sharadox/animation-web-library": "^0.5.1",
     "@sharadox/database-web-library": "^0.8.1",
     "@sharadox/email-web-library": "^0.10.1",
     "@sharadox/field-encryption-web-library": "0.1.2-development.11",
     "@sharadox/form-web-library": "^0.10.1",
     "@sharadox/icon-web-library": "^0.9.1",
-    "@sharadox/interface-web-library": "^0.6.5",
+    "@sharadox/interface-web-library": "0.7.1-development.134",
     "@sharadox/internationalization-web-library": "^0.5.2",
     "@sharadox/metadata-web-library": "^0.13.1",
     "@sharadox/pointer-web-library": "^0.5.1",
@@ -60,7 +60,10 @@
   "pnpm": {
     "ignoredBuiltDependencies": [
       "@parcel/watcher"
-    ]
+    ],
+    "overrides": {
+      "@sharadox/interface-web-library": "0.7.1-development.134"
+    }
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.16",

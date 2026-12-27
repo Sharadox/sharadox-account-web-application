@@ -57,7 +57,6 @@ export const KEY_OPERATIONS = [
     access: { action: "passkey", way: "create" },
     input: z.object({ response: RESPONSE, required: z.boolean().default(false) }),
     creates: { proof: false },
-    ownTransaction: true,
     changes: "account",
     run: async ({ server, accountId, now }, { response, required }) => {
       if (!server.relyingParty) return refused("passkey");
@@ -103,7 +102,6 @@ export const KEY_OPERATIONS = [
       privateKeyCiphertext: value,
       recoveryWrappedKey: value,
     }),
-    ownTransaction: true,
     changes: "account",
     run: async ({ server, accountId, now }, input) =>
       fromFlag(await createAccountKey(server.database, { accountId, ...input, now }), "created"),
@@ -124,7 +122,6 @@ export const KEY_OPERATIONS = [
     summary: "Lets a passkey open the account's data: the account key wrapped by its PRF output.",
     access: { action: "account-key", way: "write" },
     input: z.object({ passkeyId: id, salt: value, wrappedKey: value }),
-    ownTransaction: true,
     changes: "account",
     run: async ({ server, accountId, now }, input) =>
       fromFlag(await addAccountKeyPasskeyWrap(server.database, { accountId, ...input, now }), "added"),

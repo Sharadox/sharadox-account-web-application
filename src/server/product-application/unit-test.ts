@@ -35,9 +35,17 @@ test("Sharadox Calendar and Sharadox Credentials, sub-Applications of the Sharad
       roles: ["credentials-index"],
     },
   ]);
-  // The calendar's declaration is the calendar site's own (src/server/calendar-application): one Action, every way.
-  expect(PRODUCT_APPLICATIONS[0]!.actions.map(({ identifier }) => identifier)).toEqual(["calendar"]);
-  expect(PRODUCT_APPLICATIONS[1]!.actions.map(({ identifier }) => identifier)).toEqual(["credentials"]);
+  // The same declaration as each product site's own (set-up is exact): its Action in every way, and account-key
+  // (create, read) so the product's own tokens reach the key routes (account-web-library 0.36).
+  for (const [index, name] of (["calendar", "credentials"] as const).entries()) {
+    const product = PRODUCT_APPLICATIONS[index]!;
+    expect(product.actions.map(({ identifier }) => identifier)).toEqual([name, "account-key"]);
+    expect(Object.keys(product.actions[1]!.ways).sort()).toEqual(["create", "read"]);
+    expect(product.roles[0]!.actions).toEqual({
+      [name]: ["create", "read", "write", "delete"],
+      "account-key": ["create", "read"],
+    });
+  }
   expect(PRODUCT_APPLICATIONS.every(({ languages }) => languages?.join() === "pt")).toBe(true);
 });
 
