@@ -25,7 +25,7 @@ from this site's session routes.
     `[locale]/rules`;
   - `api/account/[...path]` (every account operation for agents), the key routes `api/passkey/[...path]`,
     `api/access/[...path]`, `api/account/key/[...path]`, `api/account/public-key/[...path]` (`src/server/key-route`), `api/account/export/download`, `api/oauth/token`,
-    `api/oauth/introspection`, `api/communication/disable`, `api/maintenance` (the daily routine),
+    `api/oauth/introspection`, `api/communication/disable`, `api/communication/send` (the products' Communications), `api/maintenance` (the daily routine),
     `api/maintenance/branch/delete`, `api/test-data/reset`; `avatar/[file]`;
   - `openapi.json`, `llms.txt` (the site's own, about the business and how agents use an account), `.well-known/security.txt`,
     `robots.ts`, `sitemap.ts`, `manifest.ts`, the icons (byte copies of the brand's, checked by a test) and every
@@ -35,7 +35,7 @@ from this site's session routes.
   `account-server` (starts the account library's server from the environment, with the passkeys' relying party),
   `account-operation-list` (every operation, defined once), `key-operation-list` (passkeys and the end-to-end keys,
   for the screens; agents use the key routes), `key-route`, `product-application` (Calendar and Credentials as
-  sub-Applications), `account-data` and `screen-data` (cached reads, streamed per card), `maintenance`,
+  sub-Applications, from sharadox-web-library), `product-communication` (Calendar's event reminder and who may send), `account-data` and `screen-data` (cached reads, streamed per card), `maintenance`,
   `test-account`, `test-data-reset`, `main-site`, `openapi-document`, `agent-guide`, and the rest.
 - `src/component/`: the few site-only pieces (`account-slot`, `account-panel`, `application-section`,
   `communication-disable-form`, `not-found-page`, `page-heading`, `test-data-reset-section`).

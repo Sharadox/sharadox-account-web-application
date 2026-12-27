@@ -5,6 +5,7 @@ import { ACCOUNT_OPERATIONS } from "@sharadox/sharadox-account-web-application/s
 import { ACCOUNT_QUOTAS } from "@sharadox/sharadox-account-web-application/server/account-quota";
 import { KEY_OPERATIONS } from "@sharadox/sharadox-account-web-application/server/key-operation-list";
 import { KEY_ROUTE_PATHS } from "@sharadox/account-web-library/key-route-answer";
+import { COMMUNICATION_SEND_OPENAPI } from "@sharadox/account-web-library/communication-send-answer";
 import type { Way } from "@sharadox/account-web-library/way/type";
 
 /** A key route the key operations don't describe: what it does, and the way it checks (null: none, or the Access alone). */
@@ -131,7 +132,7 @@ const DESCRIPTION = [
 /**
  * The account API's OpenAPI 3.1 document (`/openapi.json`), made from the operations themselves, so it never
  * drifts: one `POST /api/account/<path>` per operation with its input schema, plus Sign In with Sharadox's
- * token and introspection endpoints.
+ * token and introspection endpoints, and the products' `POST /api/communication/send`.
  *
  * @example
  * return Response.json(openApiDocument("https://sharadox.com"));
@@ -198,11 +199,18 @@ export function openApiDocument(url: string): object {
       responses: { "200": { description: "RFC 7662 introspection response (active, sub, exp, client_id)." } },
     },
   };
+  Object.assign(paths, COMMUNICATION_SEND_OPENAPI);
   return {
     openapi: "3.1.0",
     info: { title: `${SITE.name} Account`, version: "1.0.0", description: DESCRIPTION },
     servers: [{ url }],
-    components: { securitySchemes: { access: { type: "http", scheme: "bearer" } } },
+    components: {
+      securitySchemes: {
+        access: { type: "http", scheme: "bearer" },
+        // A product's own Access (client_credentials), for its Communications (/api/communication/send).
+        applicationAccess: { type: "http", scheme: "bearer" },
+      },
+    },
     paths,
   };
 }

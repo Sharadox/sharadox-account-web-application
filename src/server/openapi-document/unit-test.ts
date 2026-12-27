@@ -147,3 +147,11 @@ test("the key routes too: passkeys, Sign In With a Passkey and the end-to-end ke
   const { description } = (openApiDocument("https://sharadox.com") as { info: { description: string } }).info;
   expect(description).toContain('{ "status": "done", "result": … }');
 });
+
+test("lists the products' Communication sending, with the products' own Access", () => {
+  const send = document.paths["/api/communication/send"]!.post;
+  expect(send.operationId).toBe("communication-send");
+  expect(send.security).toEqual([{ applicationAccess: [] }]);
+  expect(document.components.securitySchemes.applicationAccess).toEqual({ type: "http", scheme: "bearer" });
+  expect(document.components.securitySchemes.access).toEqual({ type: "http", scheme: "bearer" });
+});

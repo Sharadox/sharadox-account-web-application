@@ -20,7 +20,7 @@ with the Vercel Remote Cache, Sass modules, ESLint, Prettier, Vitest, Playwright
 - `/<locale>`: Account Settings' Profile; `/<locale>/<area>` its other areas (`authentication-methods`, `encryption`,
   `access`, `communications`, `applications`, `punishments`, `data`); `/<locale>/authentication` (sign in or create an account);
   `/<locale>/authorization` (Sign In with Sharadox); `/<locale>/communication/disable`; `/<locale>/rules`.
-- `/api/account/…`, `/api/oauth/…`, `/api/communication/disable`, `/api/maintenance`, `/api/test-data/reset`,
+- `/api/account/…`, `/api/oauth/…`, `/api/communication/disable`, `/api/communication/send`, `/api/maintenance`, `/api/test-data/reset`,
   `/api/session/…`, the key routes (`/api/passkey/…`, `/api/account/key/…`, `/api/account/public-key/read`,
   `/api/access/key/set`), `/avatar/<file>`, `/openapi.json`, `/llms.txt`.
 
@@ -66,7 +66,17 @@ return addresses a sign-in may go back to.
   (`sharadox-calendar-web-application`, Action `calendar`, Roles `calendar-index`, `calendar-ban`) and Sharadox
   Credentials (`sharadox-credentials-web-application`, Action `credentials`, Roles `credentials-index`,
   `credentials-ban`) as sub-Applications of this site's; the seed sets them up (`prepareAccountSystem`'s
-  `subApplications`), so every account has their Index Roles and a test data reset brings them back.
+  `subApplications`), so every account has their Index Roles and a test data reset brings them back. The
+  declarations themselves are sharadox-web-library's (`content/product-application`: `CALENDAR_APPLICATION`,
+  `CREDENTIALS_APPLICATION`), shared with the products, so the two always match; Calendar's carries its
+  `event-reminder` Communication (`src/server/product-communication`'s `EVENT_REMINDER`, declared from
+  sharadox-web-library's `content/event-reminder`).
+- **Communications from products:** `POST /api/communication/send` (account-web-library's `answerCommunicationSend`,
+  in `/openapi.json` with the `applicationAccess` scheme): Sharadox Calendar, with its own Access from the token
+  endpoint (`client_credentials`), sends its event reminder to an account (`{ accountId, communication, values }`)
+  without ever holding the account's Email; the addresses may lead only to Calendar's origin on this deployment's
+  branch (`communicationSendApplications`). The Communications screen names and describes it
+  (sharadox-web-library's `content/product-communication`).
 - **Browser storage:** none added here. The account key stays in the page's memory; passkeys live in the person's
   authenticator. "Keep This Device Unlocked" (an IndexedDB key on the product's own origin, with its share kept here
   through `/api/account/key/device-share/…`) belongs to the products' unlock screen.
