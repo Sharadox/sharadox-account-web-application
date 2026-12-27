@@ -19,6 +19,9 @@ test("a page of the company's sites on the same branch, over https: path and que
     "https://development.account.sharadox.com/en/access",
     "https://development.sharadox.com/pt/portfolio/luis-pires-decor-website-and-rebranding?x=1",
     "https://development.account.sharadox.com/en/rules",
+    // The domain's products on the same branch (signing in from Calendar or Credentials goes back there).
+    "https://development.calendar.sharadox.com/en?view=week",
+    "https://development.credentials.sharadox.com/en/folder/x",
   ])
     expect(safeReturnAddress(address, "en")).toBe(address);
 });
@@ -41,6 +44,9 @@ test("refused, back to Account Settings: anything that could lead elsewhere or t
     "https://account.sharadox.com/en",
     "https://development.platform.sharadox.com/en",
     "https://other.development.platform.sharadox.com/en",
+    "https://credentials.sharadox.com/en",
+    "https://calendar.sharadox.com/en",
+    "https://other.development.credentials.sharadox.com/en",
     "https://other.development.sharadox.com/en",
     "https://www.development.sharadox.com/en",
     "http://development.sharadox.com/en",
