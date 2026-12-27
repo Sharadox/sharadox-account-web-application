@@ -101,7 +101,12 @@ and their server actions.
 - **Speed:** every card draws at once; its data streams in its own `Suspense` (`src/server/screen-data`), cached per
   account (`src/server/account-data`, `"use cache"`, `cacheTag`, `updateTag`; `staleTimes.dynamic` 300 s).
 - **Protection:** proof of work on every code sent, rate limits per account and per address, Vercel BotID's Basic
-  check on every form page (`src/instrumentation-client.ts`), quotas per account (`src/server/account-quota`).
+  check on every form page (`src/instrumentation-client.ts`; what it calls a bot is refused `unconfirmed`, "We couldn't
+  confirm this came from a person", never the sending cap's `unavailable`), quotas per account (`src/server/account-quota`).
+- **Create Access:** a key may be made for the site's own Application or any of its sub-Applications (Sharadox
+  Calendar, Sharadox Credentials: an artificial-intelligence or Application Access works only in the Application it
+  was made for), never another; the panel lists their Actions by Application, named by `src/server/application-word`
+  (`listGrantableActions`, cached minutes, as a product's deploy step can add Actions without this site's tags).
 - **Migrations:** a Vercel deploy step (`vercel.json` runs `pnpm database:migrate` after the build): `index` and
   `development` apply the account library's pending migrations; a feature preview only logs them. The database is
   sharadox.com's, `sharadox-database` (Neon, `aws-us-east-1`, branches `index` and `development`), the account system

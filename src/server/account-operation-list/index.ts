@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { createAccess } from "@sharadox/account-web-library/access-create";
+import { findGrantableApplicationId } from "@sharadox/account-web-library/grantable-application";
 import { deleteAccess, deleteAllAccesses } from "@sharadox/account-web-library/access-delete";
 import { listAccesses } from "@sharadox/account-web-library/access-list";
 import { ACCESS_TYPES } from "@sharadox/account-web-library/access-type";
@@ -735,7 +736,11 @@ export const ACCOUNT_OPERATIONS = [
     run: async ({ server, accountId, now }, input) => {
       const expiresAt = input.expiresAt ? new Date(input.expiresAt) : null;
       if (expiresAt && expiresAt.getTime() <= now) return refused("expires-invalid");
-      const applicationId = await applicationIdOf(server, input.applicationIdentifier);
+      // The site's own Application or one of its sub-Applications (a product), never another.
+      const applicationId = await findGrantableApplicationId(server.database, {
+        applicationId: await serverApplicationId(server),
+        applicationIdentifier: input.applicationIdentifier,
+      });
       if (!applicationId) return refused("application");
       const authorizations = await actionWays(server, applicationId, input.authorizations ?? []);
       if (!authorizations) return refused("action");

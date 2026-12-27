@@ -27,6 +27,8 @@ import {
 import { decodeBase32 } from "@sharadox/account-web-library/base-32";
 import { totpCode } from "@sharadox/account-web-library/totp";
 import { prepareAccountSystem } from "@sharadox/account-web-library/account-prepare";
+import { setUpSubApplication } from "@sharadox/account-web-library/sub-application-set-up";
+import { CALENDAR_APPLICATION } from "@sharadox/sharadox-web-library/content/product-application";
 
 const state = vi.hoisted(() => ({ server: undefined as unknown, tags: [] as string[][], lives: [] as string[] }));
 vi.mock("next/cache", () => ({
@@ -66,6 +68,17 @@ test("before the site's Application exists: no Rules, no Actions to limit an Acc
     applicationIdentifier: application,
     actionIdentifier: "account",
     way: "write",
+  });
+  // A product set up as a sub-Application of the site's: its Actions too, after the site's own, so a key can be made
+  // for it. Its deploy step knows none of this site's tags: the list lives minutes, not days.
+  await setUpSubApplication(testServer.server, { ...CALENDAR_APPLICATION, parentIdentifier: application });
+  const withProduct = await data.cachedGrantableActions();
+  expect(state.lives.at(-1)).toBe("minutes");
+  expect(withProduct.slice(0, grantable.length)).toEqual(grantable);
+  expect(withProduct.slice(grantable.length)).toContainEqual({
+    applicationIdentifier: CALENDAR_APPLICATION.identifier,
+    actionIdentifier: "calendar",
+    way: "read",
   });
 });
 

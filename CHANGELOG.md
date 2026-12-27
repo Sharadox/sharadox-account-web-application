@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/sharadox-account-web-application`, newest first.
 
+## 0.3.1
+
+Create Access makes keys for Sharadox Calendar and Sharadox Credentials (the site's sub-Applications), listing their Actions under their names, and refuses any other Application. A form refused by the bot check now says it couldn't confirm a person (unconfirmed), not that sending is paused.
+
 ## 0.3.0
 
 Products send Communications through the account site: POST /api/communication/send (Sharadox Calendar's event reminder, with the product's own client_credentials Access), in /openapi.json, the agent guide and llms.txt; the products' declarations now come from sharadox-web-library (shared with the products); account-web-library 0.37.

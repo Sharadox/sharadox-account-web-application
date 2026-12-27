@@ -4,6 +4,7 @@ import type { ListedAccessView } from "@sharadox/account-web-library/access-pane
 import type { ActionReference } from "@sharadox/account-web-library/access-create-panel/type";
 import { readAccount } from "@sharadox/account-web-library/account-read";
 import { listActions } from "@sharadox/account-web-library/action";
+import { listGrantableActions } from "@sharadox/account-web-library/grantable-application";
 import { listOwnedApplications } from "@sharadox/account-web-library/application";
 import { listApplicationAddresses } from "@sharadox/account-web-library/application-address";
 import type {
@@ -22,7 +23,6 @@ import type { ListedPasskey } from "@sharadox/account-web-library/passkey-panel/
 import type { ListedAuthenticatorApplication } from "@sharadox/account-web-library/authenticator-application-list/type";
 import { listAccountRoles, listApplicationRoles, listRoleMembers } from "@sharadox/account-web-library/role";
 import type { AccountRole } from "@sharadox/account-web-library/role/type";
-import { readEveryPage } from "@sharadox/account-web-library/page";
 import { isIndexRoleIdentifier } from "@sharadox/sharadox-account-web-application/server/index-role-check";
 import type { Page } from "@sharadox/account-web-library/page/type";
 import { listPunishments } from "@sharadox/account-web-library/punishment";
@@ -204,11 +204,15 @@ export async function cachedAccesses(
   }));
 }
 
-/** The ways of Actions an Access can be limited to: the account system's own (the site's Application). */
+/**
+ * The ways of Actions an Access can be limited to: the account system's own (the site's Application), then each of its
+ * sub-Applications' (the products, Sharadox Calendar and Credentials), whose keys must be made for the product itself.
+ * Kept minutes, not days: a product's deploy step (`setUpSubApplication`) can add an Action without this site's tags.
+ */
 export async function cachedGrantableActions(): Promise<ActionReference[]> {
   "use cache";
   cacheTag(EVERY_ACCOUNT_TAG);
-  cacheLife("days");
+  cacheLife("minutes");
   const server = await accountServer();
   const application = await server.database
     .selectFrom("application")
@@ -216,17 +220,7 @@ export async function cachedGrantableActions(): Promise<ActionReference[]> {
     .where(identifierIs("identifier", server.application.identifier))
     .executeTakeFirst();
   if (!application) return [];
-  // The site's own Actions: as many as the account system has, so all of them (a page at a time).
-  const actions = await readEveryPage((page) =>
-    listActions(server.database, { applicationId: application.id, ...page }),
-  );
-  return actions.flatMap(({ identifier, ways }) =>
-    ways.map(({ way }) => ({
-      applicationIdentifier: server.application.identifier,
-      actionIdentifier: identifier,
-      way,
-    })),
-  );
+  return listGrantableActions(server.database, { applicationId: application.id });
 }
 
 /** A page of the account's Communications in the site's Application (its bell), newest first. */
