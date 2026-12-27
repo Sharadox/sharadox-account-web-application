@@ -3,6 +3,7 @@ import { AccountSection } from "@sharadox/account-web-library/account-section";
 import { CommunicationInbox } from "@sharadox/account-web-library/communication-inbox";
 import { CommunicationList } from "@sharadox/account-web-library/communication-list";
 import { accountWords } from "@sharadox/sharadox-web-library/content/account-rule";
+import { productCommunicationDescriptions } from "@sharadox/sharadox-web-library/content/product-communication";
 import type { Locale } from "@sharadox/sharadox-web-library/content/locale/type";
 import {
   deleteCommunicationAction,
@@ -49,6 +50,7 @@ export default async function AccountCommunications({ params }: PageProps<"/[loc
           communications={communicationSettingData()}
           readCommunicationSettingPage={readCommunicationSettingPageAction}
           words={words}
+          descriptions={productCommunicationDescriptions(locale)}
           setCommunication={setCommunicationAction.bind(null, locale)}
         />
       </AccountSection>

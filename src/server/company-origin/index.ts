@@ -8,7 +8,7 @@ import { siteAddress, deploymentBranch } from "@sharadox/sharadox-account-web-ap
 export const PRODUCTS = ["calendar", "credentials"] as const;
 
 /**
- * The exact origins of the products on the same branch as an account site's origin (account-web-library's
+ * The exact origins of the products (`PRODUCTS`, or the ones given) on the same branch as an account site's origin (account-web-library's
  * `productOrigins`): never another branch's, never a wildcard, so production never trusts a preview. None for an
  * address that isn't an account site of the domain (a local server).
  *
@@ -16,9 +16,9 @@ export const PRODUCTS = ["calendar", "credentials"] as const;
  * productSiteOrigins("https://development.account.sharadox.com");
  * // ["https://development.calendar.sharadox.com", "https://development.credentials.sharadox.com"]
  */
-export function productSiteOrigins(accountOrigin: string): string[] {
+export function productSiteOrigins(accountOrigin: string, products: readonly string[] = PRODUCTS): string[] {
   try {
-    return productOrigins(accountOrigin, PRODUCTS);
+    return productOrigins(accountOrigin, products);
   } catch {
     return [];
   }

@@ -5,6 +5,11 @@ import { prepareAccountSystem } from "@sharadox/account-web-library/account-prep
 import { preparedRules } from "@sharadox/sharadox-web-library/content/account-rule";
 import { ACCOUNT_APPLICATION } from "@sharadox/sharadox-web-library/content/account";
 import { PRODUCT_APPLICATIONS } from "@sharadox/sharadox-account-web-application/server/product-application";
+import {
+  CALENDAR_APPLICATION,
+  CREDENTIALS_APPLICATION,
+} from "@sharadox/sharadox-web-library/content/product-application";
+import { EVENT_REMINDER } from "@sharadox/sharadox-account-web-application/server/product-communication";
 
 let testServer: TestServer;
 beforeAll(async () => {
@@ -47,6 +52,13 @@ test("Sharadox Calendar and Sharadox Credentials, sub-Applications of the Sharad
     });
   }
   expect(PRODUCT_APPLICATIONS.every(({ languages }) => languages?.join() === "pt")).toBe(true);
+});
+
+test("the shared declarations of sharadox-web-library, Calendar's with its event reminder", () => {
+  expect(PRODUCT_APPLICATIONS).toEqual([
+    { ...CALENDAR_APPLICATION, communications: [EVENT_REMINDER] },
+    CREDENTIALS_APPLICATION,
+  ]);
 });
 
 test("set up with the account system: their Index and Ban Roles, the Index Role given to every account", async () => {
