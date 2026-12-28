@@ -7,14 +7,25 @@ import {
 
 afterEach(() => vi.unstubAllEnvs());
 
+/** Europe/Lisbon's name in each language, as the reminder writes it. */
+const ZONE_NAMES = { en: "Portugal Time", pt: "Hora da Europa Ocidental" };
+
 test("Calendar's event reminder, from sharadox-web-library, is the one the account library describes", () => {
   expect(EVENT_REMINDER.identifier).toBe(TEST_EVENT_REMINDER.identifier);
   const origins = ["https://development.calendar.sharadox.com"];
   const address = "https://development.calendar.sharadox.com/en/calendar/day";
   for (const allDay of [false, true]) {
     const values = { startsAt: "2027-01-04T14:00:00Z", timeZone: "Europe/Lisbon", allDay, address };
-    for (const language of ["en", "pt"] as const)
-      expect(EVENT_REMINDER.words[language]!(values), language).toEqual(TEST_EVENT_REMINDER.words[language]!(values));
+    for (const language of ["en", "pt"] as const) {
+      // The same words, but a timed event's subject and text also name its time zone (sharadox-web-library 0.66.2).
+      const described = TEST_EVENT_REMINDER.words[language]!(values);
+      const zone = allDay ? "" : ` (${ZONE_NAMES[language]})`;
+      expect(EVENT_REMINDER.words[language]!(values), language).toEqual({
+        ...described,
+        subject: `${described.subject}${zone}`,
+        text: `${described.text}${zone}`,
+      });
+    }
     expect(EVENT_REMINDER.values({ origins }).safeParse(values).success).toBe(true);
   }
   const refused = [
