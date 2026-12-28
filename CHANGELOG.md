@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/sharadox-account-web-application`, newest first.
 
+## 0.3.5
+
+Products declare the folder Actions; a banned account keeps reading its data and is refused every other way.
+
 ## 0.3.4
 
 Sharadox Calendar and Sharadox Credentials are closed: only the owner and the test accounts get in; access/create refuses a closed product with `closed` (403) for anyone else, and the API documents it.
