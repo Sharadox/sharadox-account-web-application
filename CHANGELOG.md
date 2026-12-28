@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/sharadox-account-web-application`, newest first.
 
+## 0.3.6
+
+One copy of each shared library, checked by a test: no override; account 0.43.1, sharadox-web-library 0.66.1.
+
 ## 0.3.5
 
 Products declare the folder Actions; a banned account keeps reading its data and is refused every other way.
