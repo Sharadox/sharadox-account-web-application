@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/sharadox-account-web-application`, newest first.
 
+## 0.3.7
+
+account-web-library and sharadox-web-library builds carrying end-to-end-encryption-web-library 0.6 (one copy with Calendar's and Credentials' libraries).
+
 ## 0.3.6
 
 One copy of each shared library, checked by a test: no override; account 0.43.1, sharadox-web-library 0.66.1.
