@@ -1,6 +1,6 @@
 {
   "name": "@sharadox/sharadox-account-web-application",
-  "version": "0.3.6",
+  "version": "0.3.7",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.34.9",
@@ -31,7 +31,7 @@
     "*.{scss,css,json,md,yml,yaml}": "prettier --write"
   },
   "dependencies": {
-    "@sharadox/account-web-library": "^0.43.1",
+    "@sharadox/account-web-library": "^0.43.2",
     "@sharadox/animation-web-library": "^0.5.1",
     "@sharadox/database-web-library": "^0.9.0",
     "@sharadox/email-web-library": "^0.10.1",
@@ -46,7 +46,7 @@
     "@sharadox/protection-web-library": "^0.2.3",
     "@sharadox/scroll-web-library": "^0.7.5",
     "@sharadox/sharadox-brand-web-library": "^0.7.1",
-    "@sharadox/sharadox-web-library": "^0.66.2",
+    "@sharadox/sharadox-web-library": "^0.66.3",
     "@sharadox/style-web-library": "^0.4.0",
     "@sharadox/web-library": "^0.14.0",
     "geist": "^1.9.2",
