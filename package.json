@@ -68,7 +68,7 @@
     "@resvg/resvg-js": "2.6.2",
     "@sharadox/brand-generator-web-library": "^0.4.0",
     "@sharadox/es-lint-configuration-web-library": "^0.1.5",
-    "@sharadox/next-js-configuration-web-library": "^0.3.2",
+    "@sharadox/next-js-configuration-web-library": "^0.3.3",
     "@sharadox/playwright-configuration-web-library": "^0.2.0",
     "@sharadox/prettier-configuration-web-library": "^0.1.4",
     "@sharadox/test-web-library": "^0.15.1",
