@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { prepareAccountSystem } from "@sharadox/account-web-library/account-prepare";
 import { createAccess } from "@sharadox/account-web-library/access-create";
 import { readAccess } from "@sharadox/account-web-library/access-read";
@@ -99,5 +99,99 @@ test("only a registered address; Continue gives a code (made acting as the accou
     reason: expect.any(String),
   });
   expect(refusalAddress({ ...request, state: null })).toBe("https://shop.example.com/back?error=access_denied");
+  await close();
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+/** An Application `shop` with an exact address and a branch pattern, and a signed-in Access on the site. */
+async function preparePatternApplication() {
+  const { server, close } = await createTestServer();
+  const site = (await prepareAccountSystem(server, {
+    owner: { name: "Owner", identifier: "Owner", email: "owner@example.com" },
+    rules: [],
+  }))!;
+  const { accountId } = await createTestAccount(server.database, "ana", {
+    applicationIdentifier: server.application.identifier,
+  });
+  const { token } = await createAccess(server.database, {
+    type: "application",
+    accountId,
+    applicationId: site.applicationId,
+  });
+  const access = (await readAccess(server.database, { token, applicationIdentifier: server.application.identifier }))!;
+  const created = await createApplication(server.database, { ownerAccountId: accountId, identifier: "shop" });
+  const applicationId = created.created ? created.applicationId : "";
+  for (const address of [
+    "https://development.application.example.com/api/sign-in/complete",
+    "https://*.development.application.example.com/api/sign-in/complete",
+  ])
+    expect(
+      await addApplicationAddress(server.database, { actorAccountId: accountId, applicationId, address }),
+    ).toMatchObject({
+      added: true,
+    });
+  const request = {
+    applicationIdentifier: "shop",
+    returnAddress: "https://development.application.example.com/api/sign-in/complete",
+    codeChallenge: await codeChallenge("a-verifier-long-enough-to-be-a-real-one-0123456789"),
+    codeChallengeMethod: "S256",
+    state: null,
+  };
+  return { server, close, access, request };
+}
+
+const FEATURE_ADDRESS = "https://micael-pires-sign-in.development.application.example.com/api/sign-in/complete";
+
+test("an exact return address is known and given a code on every deployment", async () => {
+  const { server, close, access, request } = await preparePatternApplication();
+  for (const environment of ["production", "preview", "development"] as const) {
+    expect(await isKnownRequest(server, request, environment)).toBe(true);
+    expect(await authorize(server, { access, request, environment })).toMatchObject({ status: "leave" });
+  }
+  await close();
+});
+
+test("a branch pattern's address is known off production only, and production gives it no code", async () => {
+  const { server, close, access, request } = await preparePatternApplication();
+  const feature = { ...request, returnAddress: FEATURE_ADDRESS };
+  for (const environment of ["preview", "development"] as const) {
+    expect(await isKnownRequest(server, feature, environment)).toBe(true);
+    const answer = await authorize(server, { access, request: feature, environment });
+    expect(answer).toMatchObject({ status: "leave" });
+    expect(new URL((answer as { address: string }).address).origin).toBe(new URL(FEATURE_ADDRESS).origin);
+  }
+  expect(await isKnownRequest(server, feature, "production")).toBe(false);
+  expect(await authorize(server, { access, request: feature, environment: "production" })).toMatchObject({
+    reason: expect.any(String),
+  });
+  await close();
+});
+
+test("another host, another domain and index are never a branch pattern's address", async () => {
+  const { server, close, request } = await preparePatternApplication();
+  for (const returnAddress of [
+    "https://feature.development.account.example.com/api/sign-in/complete",
+    "https://feature.development.application.example.org/api/sign-in/complete",
+    "https://feature.development.application.example.com.evil.com/api/sign-in/complete",
+    "https://index.development.application.example.com/api/sign-in/complete",
+    "https://feature.development.application.example.com/api/sign-in/other",
+  ])
+    for (const environment of ["production", "preview", "development"] as const)
+      expect(await isKnownRequest(server, { ...request, returnAddress }, environment)).toBe(false);
+  await close();
+});
+
+test("the environment is the site's own deployment's when not given (production refuses patterns)", async () => {
+  const { server, close, access, request } = await preparePatternApplication();
+  const feature = { ...request, returnAddress: FEATURE_ADDRESS };
+  vi.stubEnv("VERCEL_ENV", "production");
+  expect(await isKnownRequest(server, feature)).toBe(false);
+  expect(await authorize(server, { access, request: feature })).toMatchObject({ reason: expect.any(String) });
+  vi.stubEnv("VERCEL_ENV", "preview");
+  expect(await isKnownRequest(server, feature)).toBe(true);
+  expect(await authorize(server, { access, request: feature })).toMatchObject({ status: "leave" });
   await close();
 });

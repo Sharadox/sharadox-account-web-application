@@ -9,6 +9,7 @@ import {
   CALENDAR_APPLICATION,
   CREDENTIALS_APPLICATION,
 } from "@sharadox/sharadox-web-library/content/product-application";
+import { MICAEL_PIRES_APPLICATION } from "@sharadox/micael-pires-web-library/application-declaration";
 import { EVENT_REMINDER } from "@sharadox/sharadox-account-web-application/server/product-communication";
 import { TEST_ACCOUNTS } from "@sharadox/sharadox-account-web-application/server/test-account";
 import { createTestAccount } from "@sharadox/account-web-library/test-account";
@@ -16,6 +17,7 @@ import { readAccountApplicationEntry } from "@sharadox/account-web-library/appli
 import { createAccess } from "@sharadox/account-web-library/access-create";
 import { readAccess } from "@sharadox/account-web-library/access-read";
 import { mayEach } from "@sharadox/account-web-library/authorization-check";
+import { isRegisteredReturnAddress } from "@sharadox/account-web-library/application-address";
 import { issuePunishment } from "@sharadox/account-web-library/punishment-issue";
 
 let testServer: TestServer;
@@ -25,7 +27,7 @@ beforeAll(async () => {
 });
 afterAll(async () => testServer.close());
 
-test("Sharadox Calendar and Sharadox Credentials, sub-Applications of the Sharadox Account's", () => {
+test("Sharadox Calendar, Sharadox Credentials and the Micael Pires Application, sub-Applications of the Sharadox Account's", () => {
   expect(
     PRODUCT_APPLICATIONS.map(({ identifier, parentIdentifier, rolePrefix, roles }) => ({
       identifier,
@@ -45,6 +47,12 @@ test("Sharadox Calendar and Sharadox Credentials, sub-Applications of the Sharad
       parentIdentifier: ACCOUNT_APPLICATION.identifier,
       rolePrefix: "credentials",
       roles: ["credentials-index"],
+    },
+    {
+      identifier: "micael-pires-application-web-application",
+      parentIdentifier: ACCOUNT_APPLICATION.identifier,
+      rolePrefix: "micael-pires-application",
+      roles: ["micael-pires-application-index"],
     },
   ]);
   // The same declaration as each product site's own (set-up is exact): its Action in every way, and account-key
@@ -73,13 +81,14 @@ test("Sharadox Calendar and Sharadox Credentials, sub-Applications of the Sharad
 /** The test accounts as each product's preview accounts: let in while it is closed, with no Role of their own. */
 const PREVIEW_ACCOUNTS = TEST_ACCOUNTS.map(({ name, identifier, email }) => ({ name, identifier, email, roles: [] }));
 
-test("the shared declarations of sharadox-web-library, Calendar's with its event reminder, the test accounts let in", () => {
+test("the shared declarations (sharadox-web-library's, micael-pires-web-library's), the test accounts let in", () => {
   expect(PRODUCT_APPLICATIONS).toEqual([
     { ...CALENDAR_APPLICATION, communications: [EVENT_REMINDER], previewAccounts: PREVIEW_ACCOUNTS },
     { ...CREDENTIALS_APPLICATION, previewAccounts: PREVIEW_ACCOUNTS },
+    { ...MICAEL_PIRES_APPLICATION, previewAccounts: PREVIEW_ACCOUNTS },
   ]);
-  // Both closed on every branch (owner's decision, 2026-12-27).
-  expect(PRODUCT_APPLICATIONS.map(({ closed }) => closed)).toEqual([true, true]);
+  // All closed on every branch (owner's decision, 2026-12-27).
+  expect(PRODUCT_APPLICATIONS.map(({ closed }) => closed)).toEqual([true, true, true]);
 });
 
 test("closed: the owner and the test accounts get in, an account made later doesn't", async () => {
@@ -140,6 +149,9 @@ test("set up with the account system: their Index and Ban Roles, the Index Role 
     "credentials-ban",
     "credentials-entry",
     "credentials-index",
+    "micael-pires-application-ban",
+    "micael-pires-application-entry",
+    "micael-pires-application-index",
   ]);
   const given = await database
     .selectFrom("account_role")
@@ -219,5 +231,43 @@ test("a banned account still reads (and so exports) its folders, items and shari
     }
   } finally {
     await banServer.close();
+  }
+});
+
+test("the seed sets up the Micael Pires Application with its three return addresses, the branch pattern off production only", async () => {
+  const seedServer = await createTestServer();
+  seedServer.server.application = { ...seedServer.server.application, identifier: ACCOUNT_APPLICATION.identifier };
+  try {
+    await prepareAccountSystem(seedServer.server, {
+      owner: { name: "Owner", identifier: "Owner", email: "owner@example.com" },
+      rules: preparedRules(),
+      previewAccounts: TEST_ACCOUNTS,
+      subApplications: PRODUCT_APPLICATIONS,
+    });
+    const { database } = seedServer.server;
+    const { id: applicationId } = await database
+      .selectFrom("application")
+      .select("id")
+      .where("identifier", "=", "micael-pires-application-web-application")
+      .executeTakeFirstOrThrow();
+    const addresses = await database
+      .selectFrom("application_address")
+      .select("address")
+      .where("application_id", "=", applicationId)
+      .execute();
+    expect(addresses.map(({ address }) => address).sort()).toEqual([
+      "https://*.development.application.micaelpires.com/api/sign-in/complete",
+      "https://application.micaelpires.com/api/sign-in/complete",
+      "https://development.application.micaelpires.com/api/sign-in/complete",
+    ]);
+    const feature = "https://micael-pires-sign-in.development.application.micaelpires.com/api/sign-in/complete";
+    expect(
+      await isRegisteredReturnAddress(database, { applicationId, returnAddress: feature, environment: "preview" }),
+    ).toBe(true);
+    expect(
+      await isRegisteredReturnAddress(database, { applicationId, returnAddress: feature, environment: "production" }),
+    ).toBe(false);
+  } finally {
+    await seedServer.close();
   }
 });

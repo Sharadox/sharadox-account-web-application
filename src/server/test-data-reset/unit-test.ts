@@ -94,14 +94,14 @@ test("after a reset the seed lets the owner and the test accounts into the close
     .selectFrom("account_role")
     .innerJoin("role", "role.id", "account_role.role_id")
     .select(["role.identifier", "account_role.account_id"])
-    .where("role.identifier", "in", ["calendar-entry", "credentials-entry"])
+    .where("role.identifier", "in", ["calendar-entry", "credentials-entry", "micael-pires-application-entry"])
     .execute();
   const seeded = await Promise.all(
     ["Sharadox", "test-normal", "test-temporary-ban", "test-permanent-ban", "test-punishment-review"].map(
       (identifier) => accountIdOf(server, identifier),
     ),
   );
-  for (const role of ["calendar-entry", "credentials-entry"])
+  for (const role of ["calendar-entry", "credentials-entry", "micael-pires-application-entry"])
     expect(
       holders
         .filter(({ identifier }) => identifier === role)
@@ -109,7 +109,7 @@ test("after a reset the seed lets the owner and the test accounts into the close
         .sort(),
     ).toEqual([...seeded].sort());
   expect(holders.map(({ account_id }) => account_id)).not.toContain(later.accountId);
-  expect(await server.database.selectFrom("application_closed").select("id").execute()).toHaveLength(2);
+  expect(await server.database.selectFrom("application_closed").select("id").execute()).toHaveLength(3);
 });
 
 test("a file whose object won't go: refused, the rows kept", async () => {
