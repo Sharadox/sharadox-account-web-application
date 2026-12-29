@@ -3,6 +3,9 @@ import { identifierIs } from "@sharadox/account-web-library/identifier-match";
 import type { AccountServer } from "@sharadox/account-web-library/account-server/type";
 import type { Access } from "@sharadox/account-web-library/access-read/type";
 import { asActor } from "@sharadox/account-web-library/actor";
+import { isRegisteredReturnAddress } from "@sharadox/account-web-library/application-address";
+import { deploymentEnvironment } from "@sharadox/account-web-library/deployment-environment";
+import type { DeploymentEnvironment } from "@sharadox/account-web-library/deployment-environment/type";
 
 /** A Sign In with Sharadox request, from the Application's link (OAuth 2.0 authorization request, PKCE). */
 export interface AuthorizationRequest {
@@ -39,28 +42,34 @@ export function parseAuthorizationRequest(search: Search): AuthorizationRequest 
   };
 }
 
+/** The deployment this site runs as (`VERCEL_ENV`): production never accepts a branch pattern's address. */
+const siteEnvironment = () => deploymentEnvironment(process.env.VERCEL_ENV);
+
 /**
  * Whether the request names an Application and one of its registered return addresses (else the page is not
- * found: nothing is ever sent to an address the Application didn't register).
+ * found: nothing is ever sent to an address the Application didn't register): an exact address on every deployment,
+ * an address a branch pattern (`https://*.development.<host>/<path>`) stands for only off production. The
+ * environment is this site's own deployment's unless given.
  *
  * @example
  * if (!(await isKnownRequest(server, request))) notFound();
  */
-export async function isKnownRequest(server: AccountServer, request: AuthorizationRequest): Promise<boolean> {
+export async function isKnownRequest(
+  server: AccountServer,
+  request: AuthorizationRequest,
+  environment: DeploymentEnvironment = siteEnvironment(),
+): Promise<boolean> {
   const application = await server.database
     .selectFrom("application")
     .select("id")
     .where(identifierIs("identifier", request.applicationIdentifier))
     .executeTakeFirst();
   if (!application) return false;
-  // One of its return addresses, asked of the database (never by reading them all).
-  const address = await server.database
-    .selectFrom("application_address")
-    .select("id")
-    .where("application_id", "=", application.id)
-    .where("address", "=", request.returnAddress)
-    .executeTakeFirst();
-  return address !== undefined;
+  return isRegisteredReturnAddress(server.database, {
+    applicationId: application.id,
+    returnAddress: request.returnAddress,
+    environment,
+  });
 }
 
 /** The return address with the answer in its query (`code` or `error`, and the Application's `state`). */
@@ -73,14 +82,20 @@ function withAnswer(request: AuthorizationRequest, answer: Record<string, string
 
 /**
  * Continue: a single-use code for the account of the Access (made acting as its Application Account in the site's
- * Application), and the address to send the browser back to with it; or why not.
+ * Application), and the address to send the browser back to with it; or why not. A branch pattern's address gets a
+ * code only off production (the environment is this site's own deployment's unless given).
  *
  * @example
  * const answer = await authorize(server, { access, request });
  */
 export async function authorize(
   server: AccountServer,
-  { access, request, now = Date.now() }: { access: Access; request: AuthorizationRequest; now?: number },
+  {
+    access,
+    request,
+    environment = siteEnvironment(),
+    now = Date.now(),
+  }: { access: Access; request: AuthorizationRequest; environment?: DeploymentEnvironment; now?: number },
 ): Promise<{ status: "leave"; address: string } | { reason: string }> {
   const { accountId, applicationId } = access;
   const issued = await asActor(server.database, { accountId, applicationId }, (database) =>
@@ -90,6 +105,7 @@ export async function authorize(
       returnAddress: request.returnAddress,
       codeChallenge: request.codeChallenge,
       codeChallengeMethod: request.codeChallengeMethod,
+      environment,
       now,
     }),
   );

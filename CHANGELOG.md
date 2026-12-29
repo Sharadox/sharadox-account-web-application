@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/sharadox-account-web-application`, newest first.
 
+## 0.3.8
+
+Branch patterns for return addresses: an Application's `https://*.development.<host>/<path>` pattern is accepted on preview and development deployments, never on production. The seed sets up the Micael Pires Application (application.micaelpires.com, closed, with its three sign-in return addresses). account-web-library 0.45.0-development.464, sharadox-web-library 0.67.1-development.364, micael-pires-web-library 0.5.0-development.24.
+
 ## 0.3.7
 
 account-web-library and sharadox-web-library builds carrying end-to-end-encryption-web-library 0.6 (one copy with Calendar's and Credentials' libraries).
