@@ -2,6 +2,7 @@
 # without the BASE_DOMAIN variable (sites still on Vercel's own addresses) are skipped. Needs the Vercel team login.
 name: Branch domain
 on: [create, delete]
+env: { DO_NOT_TRACK: "1", NEXT_TELEMETRY_DISABLED: "1", TURBO_TELEMETRY_DISABLED: "1", VERCEL_TELEMETRY_DISABLED: "1" }
 jobs:
   domain:
     name: Branch domain
@@ -9,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - uses: Sharadox/git-hub-action-library/branch-domain@v0.4.0
+      - uses: Sharadox/git-hub-action-library/branch-domain@d641bd609be7f521e3a8ebe199474506cc0b5eb2
         with:
           base-domain: ${{ vars.BASE_DOMAIN }}
           vercel-project-id: ${{ vars.VERCEL_PROJECT_ID }}

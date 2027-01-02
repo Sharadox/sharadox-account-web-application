@@ -5,6 +5,8 @@ on:
     branches: ["**"]
   pull_request:
     branches: [index, development]
+  workflow_dispatch:
+env: { DO_NOT_TRACK: "1", NEXT_TELEMETRY_DISABLED: "1", TURBO_TELEMETRY_DISABLED: "1", VERCEL_TELEMETRY_DISABLED: "1" }
 concurrency: { group: "${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   branch-flow:
@@ -12,14 +14,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - uses: Sharadox/git-hub-action-library/branch-flow@v0.4.0
+      - uses: Sharadox/git-hub-action-library/branch-flow@d641bd609be7f521e3a8ebe199474506cc0b5eb2
   verify:
     name: Verify
-    if: github.event_name == 'push'
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
-      - uses: Sharadox/git-hub-action-library/verify@v0.4.0
+      - uses: Sharadox/git-hub-action-library/verify@d641bd609be7f521e3a8ebe199474506cc0b5eb2
         with:
           tasks: format:check lint type-check test:unit test:benchmark build test:end-to-end
           browser: "true"
@@ -27,3 +29,32 @@ jobs:
           turborepo-token: ${{ secrets.TURBOREPO_TOKEN }}
           turborepo-team: ${{ vars.TURBOREPO_TEAM }}
           turborepo-remote-cache-signature-key: ${{ secrets.TURBOREPO_REMOTE_CACHE_SIGNATURE_KEY }}
+  deploy:
+    name: Deploy
+    if: github.event_name != 'pull_request' && github.ref_name != 'index' && !startsWith(github.ref_name, 'dependabot/') && vars.VERCEL_PROJECT_ID != '' && vars.DEPLOYMENT_PAUSED != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: Sharadox/git-hub-action-library/deploy@d641bd609be7f521e3a8ebe199474506cc0b5eb2
+        with:
+          base-domain: ${{ vars.BASE_DOMAIN }}
+          vercel-project-id: ${{ vars.VERCEL_PROJECT_ID }}
+          vercel-team-id: ${{ vars.VERCEL_TEAM_ID }}
+          vercel-token: ${{ secrets.VERCEL_TOKEN }}
+          npm-install-token: ${{ secrets.NPM_INSTALL_TOKEN }}
+          force: ${{ github.event_name == 'workflow_dispatch' }}
+  deploy-production:
+    name: Deploy to production
+    needs: verify
+    if: github.event_name != 'pull_request' && github.ref_name == 'index' && vars.VERCEL_PROJECT_ID != '' && vars.DEPLOYMENT_PAUSED != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: Sharadox/git-hub-action-library/deploy@d641bd609be7f521e3a8ebe199474506cc0b5eb2
+        with:
+          base-domain: ${{ vars.BASE_DOMAIN }}
+          vercel-project-id: ${{ vars.VERCEL_PROJECT_ID }}
+          vercel-team-id: ${{ vars.VERCEL_TEAM_ID }}
+          vercel-token: ${{ secrets.VERCEL_TOKEN }}
+          npm-install-token: ${{ secrets.NPM_INSTALL_TOKEN }}
+          force: ${{ github.event_name == 'workflow_dispatch' }}
