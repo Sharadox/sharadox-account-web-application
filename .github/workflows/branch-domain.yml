@@ -1,4 +1,4 @@
-# Serves every <feature>.development branch on <feature>.development.<BASE_DOMAIN> while it exists. Repositories
+# Serves every lane and feature branch on <branch>.<BASE_DOMAIN> while it exists. Repositories
 # without the BASE_DOMAIN variable (sites still on Vercel's own addresses) are skipped. Needs the Vercel team login.
 name: Branch domain
 on: [create, delete]
@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - uses: Sharadox/git-hub-action-library/branch-domain@8981406bbb669db40f39a3c138ee9ff9095bc3e9
+      - uses: Sharadox/git-hub-action-library/branch-domain@dd67292354738a51139ddfbacd2464ed25c4a7a3
         with:
           base-domain: ${{ vars.BASE_DOMAIN }}
           vercel-project-id: ${{ vars.VERCEL_PROJECT_ID }}
