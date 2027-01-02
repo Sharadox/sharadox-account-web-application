@@ -14,28 +14,56 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - uses: Sharadox/git-hub-action-library/branch-flow@d641bd609be7f521e3a8ebe199474506cc0b5eb2
-  verify:
-    name: Verify
+      - uses: Sharadox/git-hub-action-library/branch-flow@f84984a1d35e4ef127fe49021ebab1c577d06f19
+  check:
+    name: Checks
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 20
     steps:
-      - uses: Sharadox/git-hub-action-library/verify@d641bd609be7f521e3a8ebe199474506cc0b5eb2
+      - uses: Sharadox/git-hub-action-library/verify@f84984a1d35e4ef127fe49021ebab1c577d06f19
         with:
-          tasks: format:check lint type-check test:unit test:benchmark build test:end-to-end
-          browser: "true"
+          tasks: format:check lint type-check test:unit test:benchmark build
           npm-install-token: ${{ secrets.NPM_INSTALL_TOKEN }}
           turborepo-token: ${{ secrets.TURBOREPO_TOKEN }}
           turborepo-team: ${{ vars.TURBOREPO_TEAM }}
           turborepo-remote-cache-signature-key: ${{ secrets.TURBOREPO_REMOTE_CACHE_SIGNATURE_KEY }}
+  browser-test:
+    name: Browser tests (${{ matrix.shard }}/2)
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { shard: [1, 2] } }
+    steps:
+      - uses: Sharadox/git-hub-action-library/verify@f84984a1d35e4ef127fe49021ebab1c577d06f19
+        with:
+          tasks: test:end-to-end
+          browser: "true"
+          shard: ${{ matrix.shard }}/2
+          browser-test-selection: changed
+          npm-install-token: ${{ secrets.NPM_INSTALL_TOKEN }}
+          turborepo-token: ${{ secrets.TURBOREPO_TOKEN }}
+          turborepo-team: ${{ vars.TURBOREPO_TEAM }}
+          turborepo-remote-cache-signature-key: ${{ secrets.TURBOREPO_REMOTE_CACHE_SIGNATURE_KEY }}
+  verify:
+    name: Verify
+    needs: [check, browser-test]
+    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check every job passed
+        env: { CHECKS: "${{ needs.check.result }}", BROWSER_TESTS: "${{ needs.browser-test.result }}" }
+        run: |
+          echo "Checks: $CHECKS. Browser tests: $BROWSER_TESTS."
+          [ "$CHECKS" = success ] && [ "$BROWSER_TESTS" = success ]
   deploy:
     name: Deploy
     if: github.event_name != 'pull_request' && github.ref_name != 'index' && !startsWith(github.ref_name, 'dependabot/') && vars.VERCEL_PROJECT_ID != '' && vars.DEPLOYMENT_PAUSED != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: Sharadox/git-hub-action-library/deploy@d641bd609be7f521e3a8ebe199474506cc0b5eb2
+      - uses: Sharadox/git-hub-action-library/deploy@f84984a1d35e4ef127fe49021ebab1c577d06f19
         with:
           base-domain: ${{ vars.BASE_DOMAIN }}
           vercel-project-id: ${{ vars.VERCEL_PROJECT_ID }}
@@ -50,7 +78,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: Sharadox/git-hub-action-library/deploy@d641bd609be7f521e3a8ebe199474506cc0b5eb2
+      - uses: Sharadox/git-hub-action-library/deploy@f84984a1d35e4ef127fe49021ebab1c577d06f19
         with:
           base-domain: ${{ vars.BASE_DOMAIN }}
           vercel-project-id: ${{ vars.VERCEL_PROJECT_ID }}
