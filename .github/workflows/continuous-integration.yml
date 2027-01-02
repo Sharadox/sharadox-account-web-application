@@ -14,17 +14,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - uses: Sharadox/git-hub-action-library/branch-flow@f84984a1d35e4ef127fe49021ebab1c577d06f19
+      - uses: Sharadox/git-hub-action-library/branch-flow@4a8e3db378d44ae53b7096265d710d17086bc9d4
   check:
     name: Checks
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: Sharadox/git-hub-action-library/verify@f84984a1d35e4ef127fe49021ebab1c577d06f19
+      - uses: Sharadox/git-hub-action-library/verify@4a8e3db378d44ae53b7096265d710d17086bc9d4
         with:
           tasks: format:check lint type-check test:unit test:benchmark build
           npm-install-token: ${{ secrets.NPM_INSTALL_TOKEN }}
+          library-deploy-keys: ${{ secrets.LIBRARY_DEPLOY_KEYS }}
           turborepo-token: ${{ secrets.TURBOREPO_TOKEN }}
           turborepo-team: ${{ vars.TURBOREPO_TEAM }}
           turborepo-remote-cache-signature-key: ${{ secrets.TURBOREPO_REMOTE_CACHE_SIGNATURE_KEY }}
@@ -35,13 +36,14 @@ jobs:
     timeout-minutes: 30
     strategy: { fail-fast: false, matrix: { shard: [1, 2] } }
     steps:
-      - uses: Sharadox/git-hub-action-library/verify@f84984a1d35e4ef127fe49021ebab1c577d06f19
+      - uses: Sharadox/git-hub-action-library/verify@4a8e3db378d44ae53b7096265d710d17086bc9d4
         with:
           tasks: test:end-to-end
           browser: "true"
           shard: ${{ matrix.shard }}/2
           browser-test-selection: changed
           npm-install-token: ${{ secrets.NPM_INSTALL_TOKEN }}
+          library-deploy-keys: ${{ secrets.LIBRARY_DEPLOY_KEYS }}
           turborepo-token: ${{ secrets.TURBOREPO_TOKEN }}
           turborepo-team: ${{ vars.TURBOREPO_TEAM }}
           turborepo-remote-cache-signature-key: ${{ secrets.TURBOREPO_REMOTE_CACHE_SIGNATURE_KEY }}
@@ -63,13 +65,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: Sharadox/git-hub-action-library/deploy@f84984a1d35e4ef127fe49021ebab1c577d06f19
+      - uses: Sharadox/git-hub-action-library/deploy@4a8e3db378d44ae53b7096265d710d17086bc9d4
         with:
           base-domain: ${{ vars.BASE_DOMAIN }}
           vercel-project-id: ${{ vars.VERCEL_PROJECT_ID }}
           vercel-team-id: ${{ vars.VERCEL_TEAM_ID }}
           vercel-token: ${{ secrets.VERCEL_TOKEN }}
           npm-install-token: ${{ secrets.NPM_INSTALL_TOKEN }}
+          library-deploy-keys: ${{ secrets.LIBRARY_DEPLOY_KEYS }}
           force: ${{ github.event_name == 'workflow_dispatch' }}
   deploy-production:
     name: Deploy to production
@@ -78,11 +81,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: Sharadox/git-hub-action-library/deploy@f84984a1d35e4ef127fe49021ebab1c577d06f19
+      - uses: Sharadox/git-hub-action-library/deploy@4a8e3db378d44ae53b7096265d710d17086bc9d4
         with:
           base-domain: ${{ vars.BASE_DOMAIN }}
           vercel-project-id: ${{ vars.VERCEL_PROJECT_ID }}
           vercel-team-id: ${{ vars.VERCEL_TEAM_ID }}
           vercel-token: ${{ secrets.VERCEL_TOKEN }}
           npm-install-token: ${{ secrets.NPM_INSTALL_TOKEN }}
+          library-deploy-keys: ${{ secrets.LIBRARY_DEPLOY_KEYS }}
           force: ${{ github.event_name == 'workflow_dispatch' }}
