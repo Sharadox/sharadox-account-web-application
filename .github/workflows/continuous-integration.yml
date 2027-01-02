@@ -14,14 +14,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - uses: Sharadox/git-hub-action-library/branch-flow@b8a72baa1b78976f5874400331df9a24a5bf9803
+      - uses: Sharadox/git-hub-action-library/branch-flow@1f3875a43f8ed1a04fae1e7e13b2231859be44d0
   check:
     name: Checks
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: Sharadox/git-hub-action-library/verify@b8a72baa1b78976f5874400331df9a24a5bf9803
+      - uses: Sharadox/git-hub-action-library/verify@1f3875a43f8ed1a04fae1e7e13b2231859be44d0
         with:
           tasks: format:check lint type-check test:unit test:benchmark build
           npm-install-token: ${{ secrets.NPM_INSTALL_TOKEN }}
@@ -37,7 +37,7 @@ jobs:
     timeout-minutes: 30
     strategy: { fail-fast: false, matrix: { shard: [1, 2] } }
     steps:
-      - uses: Sharadox/git-hub-action-library/verify@b8a72baa1b78976f5874400331df9a24a5bf9803
+      - uses: Sharadox/git-hub-action-library/verify@1f3875a43f8ed1a04fae1e7e13b2231859be44d0
         with:
           tasks: test:end-to-end
           browser: "true"
@@ -67,7 +67,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: Sharadox/git-hub-action-library/deploy@b8a72baa1b78976f5874400331df9a24a5bf9803
+      - uses: Sharadox/git-hub-action-library/deploy@1f3875a43f8ed1a04fae1e7e13b2231859be44d0
         with:
           base-domain: ${{ vars.BASE_DOMAIN }}
           vercel-project-id: ${{ vars.VERCEL_PROJECT_ID }}
@@ -84,7 +84,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: Sharadox/git-hub-action-library/deploy@b8a72baa1b78976f5874400331df9a24a5bf9803
+      - uses: Sharadox/git-hub-action-library/deploy@1f3875a43f8ed1a04fae1e7e13b2231859be44d0
         with:
           base-domain: ${{ vars.BASE_DOMAIN }}
           vercel-project-id: ${{ vars.VERCEL_PROJECT_ID }}
